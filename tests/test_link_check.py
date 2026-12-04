@@ -237,7 +237,7 @@ class LinkCheckPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.data
         for text in (b"score-card--high", b"Phishing", b"Website vs. the real brand", b"paypal.com",
-                     b"Logo copied from PayPal", b"Why we flagged it", b"Saved to history"):
+                     b"Logo copied from PayPal", b"Why we flagged it", b"Report / PDF", b"Copy result"):
             self.assertIn(text, body)
         scan = history.search(kind="link")[0][0]
         self.assertEqual(scan["level"], "high")
@@ -252,6 +252,38 @@ class LinkCheckPageTests(unittest.TestCase):
         response = self.post_check("https://www.paypal.com/signin")
         self.assertIn(b"score-card--low", response.data)
         self.assertIn(b"Same website. This is the real PayPal.", response.data)
+
+    def test_dashboard_tiles_recent_list_and_csv(self):
+        empty = self.client.get("/").data
+        self.assertIn(b"No checks yet", empty)
+        self.assertIn(b"Try an example", empty)
+        self.assertNotIn(b"Last 7 days", empty)
+        self.post_check("https://paypal-secure-login.xyz/signin")
+        self.post_check("https://www.paypal.com/signin")
+        page = self.client.get("/").data
+        self.assertIn(b"Last 7 days", page)
+        self.assertIn(b'class="tile__value">2<', page)
+        self.assertIn(b"score-pill--high", page)
+        self.assertIn(b"score-pill--low", page)
+        csv_response = self.client.get("/history.csv")
+        self.assertEqual(csv_response.status_code, 200)
+        self.assertEqual(csv_response.mimetype, "text/csv")
+        lines = csv_response.data.decode().strip().splitlines()
+        self.assertEqual(lines[0], "date_utc,type,checked,verdict,risk_score,level,source,id")
+        self.assertEqual(len(lines), 3)
+        self.assertIn("Phishing", csv_response.data.decode())
+
+    def test_csv_neutralises_formulas(self):
+        history.record("link", "web", {"url": "=HYPERLINK(\"http://x\")"}, {"overall_level": "low", "overall_label": "x", "score": 1})
+        self.assertIn("'=HYPERLINK", self.client.get("/history.csv").data.decode())
+
+    def test_example_link_prefills_the_box(self):
+        page = self.client.get("/?url=https://www.paypal.com/signin").data
+        self.assertIn(b'value="https://www.paypal.com/signin"', page)
+
+    def test_logo_tool_hidden_without_tensorflow(self):
+        nav = self.client.get("/").data.split(b"<nav", 1)[1].split(b"</nav>", 1)[0]
+        self.assertNotIn(b"Logo image check", nav)
 
     def test_invalid_input_shows_error(self):
         response = post(self.client, "/check", {"url": "not a link at all"})

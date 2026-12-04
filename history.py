@@ -163,6 +163,10 @@ def _row_to_dict(row: sqlite3.Row, full: bool) -> Dict:
         "level": row["level"],
         "label": row["label"],
     }
+    try:
+        item["score"] = json.loads(row["summary"]).get("score")
+    except (ValueError, TypeError, AttributeError):
+        item["score"] = None
     if full:
         item["inputs"] = json.loads(row["inputs"])
         item["summary"] = json.loads(row["summary"])
@@ -220,6 +224,50 @@ def stats() -> Dict[str, int]:
             counts[level] = count
     counts["total"] = sum(count for _, count in rows)
     return counts
+
+
+def dashboard(days: int = 7) -> Dict[str, object]:
+    """Counts for the home dashboard: totals per level over the last `days` days, and per day."""
+    today = datetime.now(timezone.utc).date()
+    first_day = today - timedelta(days=days - 1)
+    since = datetime(first_day.year, first_day.month, first_day.day, tzinfo=timezone.utc).isoformat(timespec="seconds")
+    empty = {"days": days, "total": 0, "high": 0, "elevated": 0, "low": 0, "daily": [], "all_time": 0}
+    try:
+        with _connect() as connection:
+            rows = connection.execute(
+                "SELECT substr(created_at, 1, 10) AS day, level, COUNT(*) FROM scans WHERE created_at >= ? "
+                "GROUP BY day, level", (since,)
+            ).fetchall()
+            all_time = connection.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
+    except (sqlite3.Error, OSError):
+        return empty
+    per_day = {(first_day + timedelta(days=offset)).isoformat(): {"high": 0, "elevated": 0, "low": 0, "total": 0}
+               for offset in range(days)}
+    result = dict(empty, all_time=all_time)
+    for day, level, count in rows:
+        bucket = per_day.get(day)
+        if bucket is None:
+            continue
+        bucket["total"] += count
+        if level in ("high", "elevated", "low"):
+            bucket[level] += count
+            result[level] += count
+        result["total"] += count
+    peak = max([bucket["total"] for bucket in per_day.values()] + [1])
+    result["daily"] = [dict(bucket, day=day, height=round(100 * bucket["total"] / peak)) for day, bucket in per_day.items()]
+    return result
+
+
+def export_rows(limit: int = 5000) -> List[Dict]:
+    """Saved scans for a CSV download, newest first."""
+    try:
+        with _connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM scans ORDER BY created_at DESC, rowid DESC LIMIT ?", (max(1, min(limit, 20000)),)
+            ).fetchall()
+    except (sqlite3.Error, OSError):
+        return []
+    return [_row_to_dict(row, full=False) for row in rows]
 
 
 def delete(scan_id: str) -> bool:

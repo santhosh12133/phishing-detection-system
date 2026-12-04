@@ -38,6 +38,14 @@ def _keras_module():
     return tf.keras
 
 
+@lru_cache(maxsize=1)
+def logo_tool_installed() -> bool:
+    """Cheap check for the menu: is TensorFlow present at all? Never imports it (that costs ~300 MB)."""
+    import importlib.util
+
+    return any(importlib.util.find_spec(name) is not None for name in ("tf_keras", "tensorflow"))
+
+
 def logo_model_available() -> bool:
     """True when TensorFlow is importable; the model itself loads on first use."""
     try:

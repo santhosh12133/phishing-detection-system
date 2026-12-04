@@ -28,7 +28,7 @@ import scanner  # noqa: E402
 import url_model  # noqa: E402
 from feature import FeatureExtraction, URLFeatureError  # noqa: E402
 from live_analysis import LiveAnalysisError, analyze_live_website  # noqa: E402
-from logo_detection import LogoAnalysisError, analyze_logo, logo_model_available  # noqa: E402
+from logo_detection import LogoAnalysisError, analyze_logo, logo_model_available, logo_tool_installed  # noqa: E402
 from text_analysis import analyze_text  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -122,7 +122,10 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 
 @app.context_processor
 def inject_current_user():
-    return {"current_user": AUTH_USERNAME if session.get("authenticated") else None}
+    return {
+        "current_user": AUTH_USERNAME if session.get("authenticated") else None,
+        "logo_tool": logo_tool_installed(),
+    }
 
 
 @app.before_request
@@ -232,7 +235,18 @@ def _home(**context):
     context.setdefault("scan_id", None)
     if context["result"] is None:
         context.setdefault("recent", history.search(limit=6)[0])
+        context.setdefault("overview", history.dashboard(7))
+    context.setdefault("examples", EXAMPLE_LINKS)
     return render_template("first.html", **context)
+
+
+# Shown under the link box so a first-time user can see both kinds of result.
+EXAMPLE_LINKS = (
+    ("Real PayPal", "https://www.paypal.com/signin"),
+    ("Look-alike", "https://paypa1-account-verify.top/signin"),
+    ("Real SBI", "https://www.onlinesbi.sbi/"),
+    ("Fake KYC page", "https://sbi-kyc-update.in/login"),
+)
 
 
 @app.route("/first")
@@ -563,6 +577,27 @@ def _stored_scan_or_404(scan_id: str) -> Dict:
     if scan is None:
         abort(404)
     return scan
+
+
+@app.route("/history.csv")
+def history_csv():
+    """All saved scans as a spreadsheet-friendly CSV file."""
+    import csv
+    import io
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["date_utc", "type", "checked", "verdict", "risk_score", "level", "source", "id"])
+    labels = {"high": "Phishing", "elevated": "Suspicious", "low": "Looks safe"}
+    for item in history.export_rows():
+        target = item["target"]
+        if target[:1] in ("=", "+", "-", "@"):
+            target = "'" + target  # stop spreadsheet apps from running it as a formula
+        writer.writerow([item["created_at"], item["kind_label"], target, labels.get(item["level"], ""),
+                         "" if item["score"] is None else item["score"], item["level"] or "", item["source"], item["id"]])
+    response = app.response_class(buffer.getvalue(), mimetype="text/csv")
+    response.headers["Content-Disposition"] = 'attachment; filename="phishing-checks.csv"'
+    return response
 
 
 @app.route("/history/<scan_id>")
