@@ -147,8 +147,8 @@ class AnalysisRouteTests(unittest.TestCase):
     def test_authenticated_navigation_shows_tools_on_every_page(self):
         self.sign_in()
         pages = ("/", "/full-scan", "/index", "/live-analysis", "/text-analysis", "/logo-analysis", "/performance", "/chart", "/upload", "/posts")
-        expected = (b"Check a link", b"Check a message", b"History", b"Combined scan", b"URL model only", b"Page inspection",
-                    b"Performance", b"Datasets", b"API")
+        expected = (b">Check<", b">History<", b"More tools", b"Bulk check", b"Look-alike domains", b"Combined scan",
+                    b"URL model only", b"Page inspection", b"Performance", b"Datasets", b"API")
         for path in pages:
             with self.subTest(path=path):
                 response = self.client.get(path)

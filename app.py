@@ -243,8 +243,7 @@ def _home(**context):
     context.setdefault("submitted_url", "")
     context.setdefault("scan_id", None)
     if context["result"] is None:
-        context.setdefault("recent", history.search(limit=6)[0])
-        context.setdefault("overview", history.dashboard(7))
+        context.setdefault("recent", history.search(limit=5)[0])
     return render_template("first.html", **context)
 
 

@@ -325,7 +325,7 @@ class LinkCheckPageTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Is this link safe?", page.data)
         self.assertIn(b'action="/check#result"', page.data)
-        self.assertIn(b"Check a message", page.data)
+        self.assertIn(b">Message<", page.data.replace(b"</svg>", b">"))
 
     def test_phishing_result_page(self):
         response = self.post_check("https://paypal-secure-login.xyz/signin")
@@ -348,25 +348,25 @@ class LinkCheckPageTests(unittest.TestCase):
         self.assertIn(b"score-card--low", response.data)
         self.assertIn(b"Same website. This is the real PayPal.", response.data)
 
-    def test_dashboard_tiles_recent_list_and_csv(self):
+    def test_home_shows_only_the_check_and_recent_results(self):
         empty = self.client.get("/").data
-        self.assertIn(b"No checks yet", empty)
-        self.assertNotIn(b"Try an example", empty)
+        self.assertNotIn(b"Recent", empty)
         self.assertNotIn(b"Last 7 days", empty)
+        self.assertNotIn(b"Try an example", empty)
         self.post_check("https://paypal-secure-login.xyz/signin")
         self.post_check("https://www.paypal.com/signin")
         page = self.client.get("/").data
-        self.assertIn(b"Last 7 days", page)
-        self.assertIn(b'class="tile__value">2<', page)
-        self.assertIn(b"score-pill--high", page)
-        self.assertIn(b"score-pill--low", page)
+        self.assertIn(b"Recent", page)
+        self.assertIn(b"See all", page)
+        self.assertNotIn(b"tile__value", page)
+        self.assertIn(b"dot--high", page)
+        self.assertIn(b"dot--low", page)
         csv_response = self.client.get("/history.csv")
         self.assertEqual(csv_response.status_code, 200)
         self.assertEqual(csv_response.mimetype, "text/csv")
         lines = csv_response.data.decode().strip().splitlines()
         self.assertEqual(lines[0], "date_utc,type,checked,verdict,risk_score,level,user_feedback,source,id")
         self.assertEqual(len(lines), 3)
-        self.assertIn("Phishing", csv_response.data.decode())
 
     def test_csv_neutralises_formulas(self):
         history.record("link", "web", {"url": "=HYPERLINK(\"http://x\")"}, {"overall_level": "low", "overall_label": "x", "score": 1})

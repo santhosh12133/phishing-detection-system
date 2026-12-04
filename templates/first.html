@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% import '_ui.html' as ui %}
 {% block title %}Check a link{% endblock %}
-{% block content_class %} app-content--check{% endblock %}
+{% block content_class %} app-content--check{% if not result %} app-content--home{% endif %}{% endblock %}
 {% block content %}
 <header class="check-hero">
     <h1>Is this link safe?</h1>
@@ -40,56 +40,29 @@
 </section>
 {% else %}
 
-{% if overview.all_time %}
-<section class="section" aria-labelledby="overview-title">
-    <div class="section-head">
-        <h2 id="overview-title">Last 7 days</h2>
-        <a class="small" href="{{ url_for('scan_history') }}">All history</a>
-    </div>
-    <div class="tiles">
-        <a class="tile tile--total" href="{{ url_for('scan_history') }}">
-            <span class="tile__label">Checks</span>
-            <span class="tile__value">{{ overview.total }}</span>
-            <span class="bars" aria-hidden="true">{% for day in overview.daily %}<span class="bars__bar{% if day.high %} bars__bar--high{% endif %}" style="height: {{ [day.height, 6]|max if day.total else 3 }}%" title="{{ day.day }}: {{ day.total }}"></span>{% endfor %}</span>
-        </a>
-        {% for key, label in (('high', 'Phishing'), ('elevated', 'Suspicious'), ('low', 'Looks safe')) %}
-        <a class="tile tile--{{ key }}" href="{{ url_for('scan_history', level=key) }}">
-            <span class="tile__label"><span class="dot dot--{{ key }}" aria-hidden="true"></span>{{ label }}</span>
-            <span class="tile__value">{{ overview[key] }}</span>
-            <span class="tile__meta">{% if overview.total %}{{ (100 * overview[key] / overview.total)|round|int }}% of checks{% else %}No checks{% endif %}</span>
-        </a>
-        {% endfor %}
-    </div>
-</section>
-{% endif %}
 
-<section class="section" aria-labelledby="recent-title">
+
+{% if recent %}
+<section class="recent-block" aria-labelledby="recent-title">
     <div class="section-head">
-        <h2 id="recent-title">Recent checks</h2>
-        {% if recent %}<a class="small icon-link" href="{{ url_for('history_csv') }}">{{ ui.icon('download', 14) }}Export CSV</a>{% endif %}
+        <h2 id="recent-title">Recent</h2>
+        <a class="small quiet-link" href="{{ url_for('scan_history') }}">See all</a>
     </div>
-    {% if recent %}
     <ul class="recent">
         {% for item in recent %}
         <li>
             <a class="recent__row" href="{{ url_for('history_detail', scan_id=item.id) }}">
-                <span class="score-pill score-pill--{{ item.level or 'none' }}" title="Risk score">{% if item.score is not none %}{{ item.score }}{% else %}–{% endif %}</span>
+                <span class="dot dot--{{ item.level or 'none' }}" aria-hidden="true"></span>
                 <span class="recent__main">
                     <span class="recent__target">{{ item.target }}</span>
                     <span class="recent__meta">{{ item.kind_label }} · {{ ui.local_time(item.created_at) }}</span>
                 </span>
                 {{ ui.level_badge(item.level) }}
-                <span class="recent__chevron" aria-hidden="true">{{ ui.icon('chevron', 16) }}</span>
             </a>
         </li>
         {% endfor %}
     </ul>
-    {% else %}
-    <div class="empty empty--soft">
-        <p><strong>No checks yet</strong></p>
-        <p>Paste a link above to run your first check.</p>
-    </div>
-    {% endif %}
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

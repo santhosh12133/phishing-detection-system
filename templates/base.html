@@ -28,35 +28,30 @@
             </button>
         </div>
         <nav class="sidebar__nav" id="primary-nav" aria-label="Main">
-            <div class="nav-groups">
-                <div class="nav-group">
-                    {{ nav_item('first', 'Check a link', ('check',)) }}
-                    {{ nav_item('text_analysis', 'Check a message') }}
-                    {{ nav_item('qr', 'Check a QR code') }}
-                    {{ nav_item('email_page', 'Check an email') }}
-                    {{ nav_item('scan_history', 'History', ('history_detail',)) }}
-                </div>
-                <div class="nav-group">
-                    <p class="nav-group__title">For teams</p>
+            {% set more_endpoints = ('bulk', 'bulk_job', 'lookalikes_page', 'lookalike_job', 'integrations', 'full_scan', 'index', 'posts',
+                                     'live_website_analysis', 'logo_analysis', 'evaluation', 'performance', 'chart', 'upload', 'preview', 'api_docs') %}
+            <div class="nav-main">
+                {{ nav_item('first', 'Check', ('check', 'text_analysis', 'qr', 'email_page')) }}
+                {{ nav_item('scan_history', 'History', ('history_detail',)) }}
+            </div>
+            <details class="nav-more"{% if endpoint in more_endpoints %} open{% endif %}>
+                <summary>More tools</summary>
+                <div class="nav-more__list">
                     {{ nav_item('bulk', 'Bulk check', ('bulk_job',)) }}
                     {{ nav_item('lookalikes_page', 'Look-alike domains', ('lookalike_job',)) }}
                     {{ nav_item('integrations', 'Extension and bot') }}
-                </div>
-                <div class="nav-group">
-                    <p class="nav-group__title">Advanced tools</p>
+                    <span class="nav-more__rule" aria-hidden="true"></span>
                     {{ nav_item('full_scan', 'Combined scan') }}
                     {{ nav_item('index', 'URL model only', ('posts',)) }}
                     {{ nav_item('live_website_analysis', 'Page inspection') }}
                     {% if logo_tool %}{{ nav_item('logo_analysis', 'Logo image check') }}{% endif %}
-                </div>
-                <div class="nav-group">
-                    <p class="nav-group__title">Reference</p>
+                    <span class="nav-more__rule" aria-hidden="true"></span>
                     {{ nav_item('evaluation', 'Accuracy test') }}
                     {{ nav_item('performance', 'Performance') }}
                     {{ nav_item('chart', 'Datasets', ('upload', 'preview')) }}
                     {{ nav_item('api_docs', 'API') }}
                 </div>
-            </div>
+            </details>
         </nav>
         <div class="sidebar__footer">
             <span class="sidebar__user" title="Signed in as {{ current_user }}"><span class="avatar" aria-hidden="true">{{ (current_user or '?')[:1]|upper }}</span><span class="sidebar__name">{{ current_user }}</span></span>
