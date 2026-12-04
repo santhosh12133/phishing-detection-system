@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Datasets{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Datasets</h1>
+        <p>Class balance of the data behind each detector, counted from the files in this project.</p>
+    </div>
+    <div class="page-header__actions"><a class="button button--secondary" href="{{ url_for('upload') }}">Preview a CSV file</a></div>
+</header>
+
+{% macro balance(title, note, label_a, count_a, label_b, count_b) %}
+    {% set total = count_a + count_b %}
+    {% set share_a = (count_a * 100.0 / total) if total else 0 %}
+    <section class="block">
+        <div class="block__title"><h2>{{ title }}</h2><p>{{ total }} rows</p></div>
+        <div>
+            <div class="balance" role="img" aria-label="{{ label_a }} {{ '%.1f'|format(share_a) }} percent, {{ label_b }} {{ '%.1f'|format(100 - share_a) }} percent">
+                <span class="part-a" style="width: {{ '%.2f'|format(share_a) }}%"></span><span class="part-b" style="width: {{ '%.2f'|format(100 - share_a) }}%"></span>
+            </div>
+            <p class="legend"><span><i class="swatch-a"></i>{{ label_a }} <strong>{{ count_a }}</strong> ({{ '%.1f'|format(share_a) }}%)</span><span><i class="swatch-b"></i>{{ label_b }} <strong>{{ count_b }}</strong> ({{ '%.1f'|format(100 - share_a) }}%)</span></p>
+            <p class="small muted">{{ note }}</p>
+        </div>
+    </section>
+{% endmacro %}
+
+<div class="stack-lg">
+    {% if distributions.url %}
+        {{ balance('Training data classes', 'URL model: UCI Phishing Websites dataset after removing ' ~ distributions.url.duplicates_removed ~ ' duplicate rows.', 'Legitimate', distributions.url.legitimate, 'Phishing', distributions.url.phishing) }}
+    {% endif %}
+    {% if distributions.text %}
+        {% set text_total = distributions.text.values()|sum %}
+        {% set text_low = distributions.text.get('low', 0) %}
+        {{ balance('Synthetic evaluation messages', 'Text rules: template-generated messages in model/text_bert_synthetic.csv.', 'Harmless', text_low, 'Phishing or threat', text_total - text_low) }}
+    {% endif %}
+    {% if distributions.logo %}
+        {{ balance('Logo image dataset', 'Logo classifier: images in Dataset/Real and Dataset/Fake.', 'Real logos', distributions.logo.real, 'Fake logos', distributions.logo.fake) }}
+    {% endif %}
+    {% if not (distributions.url or distributions.text or distributions.logo) %}
+        <div class="empty"><p>No dataset files were found.</p></div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}URL check{% endblock %}
+{% block content_class %} app-content--narrow{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>URL check</h1>
+        <p>Estimate whether a web address is phishing, with the Gradient Boosting model and brand-impersonation checks.</p>
+    </div>
+</header>
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('posts') }}" method="post" novalidate>
+        {{ ui.csrf() }}
+        {% if url_error %}{{ ui.notice('error', url_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="url">Website URL</label>
+            <input class="input input--mono" id="url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" required placeholder="https://example.com" value="{{ submitted_url }}" aria-describedby="url-hint"{% if url_error %} aria-invalid="true"{% endif %}>
+            <p class="field__hint" id="url-hint">Without a scheme, https:// is assumed. The page is fetched on the server for page-content features, never in your browser.</p>
+        </div>
+        <div class="form__actions">{{ ui.submit('Check URL', 'Checking…') }}</div>
+    </form>
+</section>
+{% endblock %}

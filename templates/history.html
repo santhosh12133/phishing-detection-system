@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}History{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>History</h1>
+        <p>Every scan from these pages and the API, newest first.</p>
+    </div>
+</header>
+
+{% if not history_enabled %}<div class="stack">{{ ui.notice('warning', 'Saving new scans is switched off (HISTORY_ENABLED=0). Existing scans are still listed.') }}</div>{% endif %}
+
+<div class="stack-lg">
+    <nav class="tabs" aria-label="Filter by result">
+        {% for key, label, count in (('', 'All', stats.total), ('high', 'High', stats.high), ('elevated', 'Elevated', stats.elevated), ('low', 'Low', stats.low)) %}
+            <a class="tab" href="{{ url_for('scan_history', level=key or None, kind=filters.kind or None, q=filters.q or None) }}"{% if filters.level == key %} aria-current="true"{% endif %}>{{ label }} <span class="tab__count">{{ count }}</span></a>
+        {% endfor %}
+    </nav>
+
+    <form class="filters" method="get" action="{{ url_for('scan_history') }}" role="search" aria-label="Search scans">
+        {% if filters.level %}<input type="hidden" name="level" value="{{ filters.level }}">{% endif %}
+        <div class="field">
+            <label class="field__label" for="filter-q">Search</label>
+            <input class="input" id="filter-q" type="search" name="q" value="{{ filters.q }}" placeholder="URL or message text">
+        </div>
+        <div class="field">
+            <label class="field__label" for="filter-kind">Type</label>
+            <select class="select" id="filter-kind" name="kind">
+                <option value="">All types</option>
+                {% for key, label in kinds.items() %}<option value="{{ key }}"{% if filters.kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form__actions">
+            <button class="button button--secondary" type="submit">Search</button>
+            {% if filters.kind or filters.level or filters.q %}<a class="small" href="{{ url_for('scan_history') }}">Reset</a>{% endif %}
+        </div>
+    </form>
+
+    {% if items %}
+    <div class="table-wrap">
+        <table class="table table--stack table--list">
+            <caption class="visually-hidden">Saved scans, page {{ page }} of {{ pages }}</caption>
+            <thead><tr><th scope="col">When</th><th scope="col">Type</th><th scope="col" class="cell-fill">Checked</th><th scope="col">Result</th><th scope="col" class="col-optional">Source</th><th scope="col" class="col-optional"><span class="visually-hidden">Report</span></th></tr></thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <td class="nowrap">{{ ui.local_time(item.created_at) }}</td>
+                    <td class="nowrap">{{ item.kind_label }}</td>
+                    <th scope="row" class="cell-fill"><a class="row-link truncate" href="{{ url_for('history_detail', scan_id=item.id) }}" title="{{ item.target }}">{{ item.target }}</a></th>
+                    <td>{{ ui.level_badge(item.level) }}</td>
+                    <td class="nowrap col-optional">{{ item.source }}</td>
+                    <td class="nowrap col-optional"><a class="quiet-link small" href="{{ url_for('history_report', scan_id=item.id) }}">Report<span class="visually-hidden"> for {{ item.target }}</span></a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="flex-between">
+        <nav class="pagination" aria-label="Pages">
+            {% if page > 1 %}<a class="button button--secondary button--small" href="{{ url_for('scan_history', kind=filters.kind or None, level=filters.level or None, q=filters.q or None, page=page - 1) }}">Newer</a>{% endif %}
+            <span class="small muted">Page {{ page }} of {{ pages }} · {{ total }} scan{{ '' if total == 1 else 's' }}</span>
+            {% if page < pages %}<a class="button button--secondary button--small" href="{{ url_for('scan_history', kind=filters.kind or None, level=filters.level or None, q=filters.q or None, page=page + 1) }}">Older</a>{% endif %}
+        </nav>
+        <details class="confirm">
+            <summary class="link-button link-button--danger small">Delete all history…</summary>
+            <form class="confirm__body" method="post" action="{{ url_for('history_clear') }}">
+                {{ ui.csrf() }}
+                <span>Permanently delete all {{ stats.total }} saved scans? This cannot be undone.</span>
+                <button class="button button--danger button--small" type="submit">Delete all</button>
+            </form>
+        </details>
+    </div>
+    <p class="caveat">Scans older than the retention period (HISTORY_RETENTION_DAYS, 90 days by default) are removed automatically.</p>
+    {% else %}
+    <div class="empty">
+        {% if filters.kind or filters.level or filters.q %}
+            <p>No scans match these filters.</p><p><a href="{{ url_for('scan_history') }}">Reset filters</a></p>
+        {% else %}
+            <p>No scans yet.</p><p>Run a <a href="{{ url_for('full_scan') }}">full scan</a> or any check; results are saved here automatically.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

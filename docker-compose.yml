@@ -1,0 +1,22 @@
+# docker compose up --build    then open http://localhost:8000
+# Create .env from .env.example first (secret key and password hash are required in production).
+services:
+  web:
+    build:
+      context: .
+      args:
+        INSTALL_LOGO: "1"
+    env_file: .env
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - scan-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  scan-data:

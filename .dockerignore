@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+*.log
+__pycache__
+*.pyc
+.env
+.venv
+*.docx
+*.pptx
+*.zip
+model/.ipynb_checkpoints
+tests/__pycache__
+data/
+*.db
+*.db-wal
+*.db-shm

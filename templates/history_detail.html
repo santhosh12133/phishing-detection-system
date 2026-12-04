@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}{{ scan.kind_label }} record{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <p class="breadcrumb"><a href="{{ url_for('scan_history') }}">History</a> / Record</p>
+        <h1>{{ scan.kind_label }}</h1>
+        <p>{{ ui.local_time(scan.created_at) }} · source {{ scan.source }} · <span class="mono small">{{ scan.id[:8] }}</span></p>
+    </div>
+    <div class="page-header__actions">
+        <a class="button button--primary" href="{{ url_for('history_report', scan_id=scan.id) }}">Printable report</a>
+        <a class="button button--secondary" href="{{ url_for('history_json', scan_id=scan.id) }}">Download JSON</a>
+    </div>
+</header>
+
+<div class="stack-lg">
+    <section class="block" aria-labelledby="inputs-title">
+        <div class="block__title"><h2 id="inputs-title">What was checked</h2></div>
+            <dl class="facts">
+                {% if scan.inputs.url %}<dt>URL</dt><dd class="url">{{ scan.inputs.url }}</dd>{% endif %}
+                {% if scan.inputs.message %}<dt>Message</dt><dd class="text-preview">{{ scan.inputs.message }}</dd>{% endif %}
+                {% if scan.inputs.image_name %}<dt>Image</dt><dd>{{ scan.inputs.image_name }} <span class="muted small">(the image itself is not stored)</span></dd>{% endif %}
+            </dl>
+    </section>
+
+    <section class="block stack" aria-labelledby="record-result-title">
+        <div class="block__title"><h2 id="record-result-title">Result</h2></div>
+        {{ ui.scan_summary(scan.summary) }}
+    </section>
+
+    <details class="confirm">
+        <summary class="link-button link-button--danger small">Delete this record…</summary>
+        <form class="confirm__body" method="post" action="{{ url_for('history_delete', scan_id=scan.id) }}">
+            {{ ui.csrf() }}
+            <span>Permanently delete this record? This cannot be undone.</span>
+            <button class="button button--danger button--small" type="submit">Delete record</button>
+        </form>
+    </details>
+</div>
+{% endblock %}

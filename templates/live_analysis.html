@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Live website analysis{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Live website analysis</h1>
+        <p>Inspect a website link without opening it in your browser. Only the public landing page and one same-site logo are fetched; scripts never run.</p>
+    </div>
+</header>
+
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('live_website_analysis') }}#result" method="post" novalidate>
+        {{ ui.csrf() }}
+        {% if live_error %}{{ ui.notice('error', live_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="live-url">Website URL</label>
+            <div class="input-row">
+                <input class="input input--mono" id="live-url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" required placeholder="https://example.com" value="{{ submitted_url }}" aria-describedby="live-hint"{% if live_error %} aria-invalid="true"{% endif %}>
+                {{ ui.submit('Analyze website', 'Analyzing…') }}
+            </div>
+            <p class="field__hint" id="live-hint">Public HTTP or HTTPS sites on standard ports. Takes up to 30 seconds.</p>
+        </div>
+    </form>
+</section>
+
+{% if live_result %}
+<div class="section stack-lg" id="result" tabindex="-1">
+    <section class="stack" aria-label="Result">
+        <div class="verdict verdict--{{ live_result.level }}" role="status">
+            <div class="flex-between">
+                <p class="verdict__label">{{ live_result.label }}</p>
+                <p class="verdict__score"><strong>{{ live_result.score }}</strong> of 100 rule points</p>
+            </div>
+            <div class="meter meter--{{ live_result.level }}" role="img" aria-label="Rule score {{ live_result.score }} of 100"><span style="width: {{ live_result.score }}%"></span></div>
+            <p class="verdict__meta small">A heuristic score built from the warning signs below, not a probability.</p>
+        </div>
+        {% for note in live_result.notes %}{{ ui.notice('warning', note) }}{% endfor %}
+        {{ ui.saved_scan(scan_id) }}
+    </section>
+
+    <div class="columns">
+        <section class="block" aria-labelledby="signs-title">
+            <div class="block__title"><h2 id="signs-title">Warning signs</h2><p>Points add up to the score</p></div>
+            {% if live_result.evidence %}
+            <ul class="findings">
+                {% for item in live_result.evidence %}<li><span>{{ item.name }}</span><span class="points">+{{ item.points }}</span></li>{% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted">None of the configured warning signs were found. That does not make the site safe.</p>
+            {% endif %}
+        </section>
+
+        {% set url_check = live_result.url_model %}
+        <section class="block stack" aria-labelledby="live-url-model-title">
+            <div class="block__title"><h2 id="live-url-model-title">URL model on this page</h2><p>Not added to the score</p></div>
+            {% if url_check %}
+                <p><strong>{{ url_check.verdict.label }}</strong> · {{ '%.0f'|format(url_check.phishing_probability * 100) }}% phishing estimate</p>
+                {{ ui.warning_signs(url_check.warning_signs) }}
+                <p class="small muted">Model inputs: {{ url_check.profile_description }}.</p>
+            {% else %}
+                <p class="muted">Not run, because the page did not return a normal response.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="columns columns--wide-left">
+        <section class="block" aria-labelledby="page-title">
+            <div class="block__title"><h2 id="page-title">Page details</h2></div>
+            <dl class="facts">
+                <dt>Page title</dt><dd>{{ live_result.title or '–' }}</dd>
+                <dt>Domain</dt><dd class="url">{{ live_result.hostname }}</dd>
+                <dt>Connection</dt><dd>{{ 'HTTPS' if live_result.uses_https else 'HTTP only (not encrypted)' }}</dd>
+                <dt>HTTP response</dt><dd>{{ live_result.http_status }}</dd>
+                <dt>Forms</dt><dd>{{ live_result.form_count }} total, {{ live_result.password_form_count }} with a password field, {{ live_result.external_password_form_count }} sending passwords to another site</dd>
+                <dt>External links</dt><dd>{{ live_result.external_link_count }}</dd>
+                <dt>Public IP address</dt><dd class="url">{{ live_result.resolved_addresses|join(', ') }}</dd>
+                <dt>Submitted address</dt><dd class="url">{{ live_result.submitted_url }}</dd>
+                {% if live_result.final_url != live_result.submitted_url %}<dt>After redirects</dt><dd class="url">{{ live_result.final_url }}</dd>{% endif %}
+                {% if live_result.description %}<dt>Description</dt><dd>{{ live_result.description }}</dd>{% endif %}
+            </dl>
+        </section>
+        <section class="block stack" aria-labelledby="logo-title">
+            <div class="block__title"><h2 id="logo-title">Logo or favicon</h2></div>
+            {% if live_result.logo.image_data_uri %}
+                <div class="logo-preview"><img src="{{ live_result.logo.image_data_uri }}" alt="Logo or favicon found on the website"></div>
+                {% if live_result.logo.analysis %}
+                    {% set logo_high = live_result.logo.analysis.fake_probability >= 0.5 %}
+                    <p>{{ ui.level_badge('high' if logo_high else 'low', 'Possibly fake' if logo_high else 'No fake signal') }} {{ '%.1f'|format(live_result.logo.analysis.fake_probability * 100) }}% fake-logo score</p>
+                {% else %}
+                    <p class="muted small">{{ live_result.logo.analysis_error }}</p>
+                {% endif %}
+                <p class="url small muted">{{ live_result.logo.image_url }}</p>
+            {% else %}
+                <p class="muted">{{ live_result.logo.analysis_error }}</p>
+            {% endif %}
+        </section>
+    </div>
+
+    {% if live_result.page_text or live_result.images %}
+    <details class="disclosure">
+        <summary>Page text and images</summary>
+        <div class="disclosure__body stack">
+            {% if live_result.page_text %}<h3>Text preview</h3><p class="text-preview">{{ live_result.page_text }}</p>{% endif %}
+            {% if live_result.images %}
+                <h3>Other images on the page</h3>
+                <ul class="module__details">{% for image in live_result.images %}<li>{{ image.alt or 'No alt text' }} · <span class="url">{{ image.source }}</span></li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+    </details>
+    {% endif %}
+    <p class="caveat">Screening results are indicators, not proof. Only the landing page and one same-site logo were inspected.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="signin">
+    <div class="panel">
+        <div class="panel__body stack-lg">
+            <div>
+                <h1>Sign in</h1>
+                <p class="muted">Use the account configured for this deployment.</p>
+            </div>
+            {% if login_error %}{{ ui.notice('error', login_error) }}{% endif %}
+            <form class="form" action="{{ url_for('login') }}" method="post">
+                {{ ui.csrf() }}
+                <input type="hidden" name="next" value="{{ next_target }}">
+                <div class="field">
+                    <label class="field__label" for="uname">Username</label>
+                    <input class="input" id="uname" name="uname" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus{% if login_error %} aria-invalid="true"{% endif %}>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="pwd">Password</label>
+                    <input class="input" id="pwd" name="pwd" type="password" autocomplete="current-password" required{% if login_error %} aria-invalid="true"{% endif %}>
+                </div>
+                {{ ui.submit('Sign in', 'Signing in…') }}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

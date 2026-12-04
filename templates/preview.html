@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}CSV preview{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <p class="breadcrumb"><a href="{{ url_for('chart') }}">Datasets</a> / <a href="{{ url_for('upload') }}">Preview</a> / Result</p>
+        <h1>CSV preview</h1>
+    </div>
+    <div class="page-header__actions"><a class="button button--secondary" href="{{ url_for('upload') }}">Choose another file</a></div>
+</header>
+<div class="stack">
+    <div class="metrics">
+        <div><span class="metric__value">{{ total_rows }}</span><span class="metric__label">Rows read</span></div>
+        <div><span class="metric__value">{{ df_view.columns|length }}</span><span class="metric__label">Columns</span></div>
+        <div><span class="metric__value">{{ df_view|length }}</span><span class="metric__label">Rows shown</span></div>
+    </div>
+    <div class="table-wrap" role="region" aria-label="Dataset preview, scrolls horizontally" tabindex="0">
+        {{ df_view.to_html(classes="table table--dataset", border=0, na_rep="–") | safe }}
+    </div>
+    <p class="caveat">Only the first {{ preview_rows }} rows are shown. The preview does not train or change any model.</p>
+</div>
+{% endblock %}

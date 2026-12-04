@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Logo check{% endblock %}
+{% block content_class %} app-content--narrow{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Logo check</h1>
+        <p>Check whether a logo image looks genuine or possibly impersonated.</p>
+    </div>
+</header>
+
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('logo_analysis') }}#result" method="post" enctype="multipart/form-data">
+        {{ ui.csrf() }}
+        {% if logo_available is defined and not logo_available %}
+            {% call ui.notice('warning') %}The logo model needs TensorFlow, which is not installed on this server. Install it with <code>pip install -r requirements-logo.txt</code> and restart the app.{% endcall %}
+        {% endif %}
+        {% if logo_error %}{{ ui.notice('error', logo_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="image">Logo image</label>
+            <input class="file-input" id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico" required aria-describedby="image-hint">
+            <p class="field__hint" id="image-hint">JPG, PNG, WEBP, GIF or ICO, up to 8 MB. Images are analysed in memory and never stored.</p>
+        </div>
+        <div class="form__actions">{{ ui.submit('Check logo', 'Checking…') }}</div>
+    </form>
+</section>
+
+{% if logo_result %}
+{% set fake_percent = logo_result.fake_probability * 100 %}
+{% set logo_level = 'high' if logo_result.fake_probability >= 0.5 else 'low' %}
+<section class="section stack" id="result" tabindex="-1" aria-label="Result">
+    <div class="verdict verdict--{{ logo_level }}" role="status">
+        <div class="flex-between">
+            <p class="verdict__label">{{ logo_result.label }}</p>
+            <p class="verdict__score"><strong>{{ '%.1f'|format(fake_percent) }}%</strong> fake-class probability</p>
+        </div>
+        <div class="meter meter--{{ logo_level }}" role="img" aria-label="Fake-class probability {{ '%.1f'|format(fake_percent) }} percent"><span style="width: {{ '%.1f'|format(fake_percent) }}%"></span></div>
+        <p class="verdict__meta">Model confidence {{ '%.1f'|format(logo_result.confidence * 100) }}% (output class {{ logo_result.class_index }}).</p>
+    </div>
+    {{ ui.saved_scan(scan_id) }}
+    <p class="caveat">An image-classifier prediction, not proof that a logo is authentic. The model file stores no class names; class 0 is treated as fake unless <code>LOGO_FAKE_CLASS_INDEX=1</code> is set.</p>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Performance{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Model performance</h1>
+        <p>Metrics written by the project's own evaluation scripts. Nothing here is entered by hand.</p>
+    </div>
+</header>
+
+<div class="stack-lg">
+    <section class="block stack" aria-labelledby="url-metrics-title">
+        <div class="block__title"><h2 id="url-metrics-title">URL detection: Gradient Boosting</h2></div>
+        {% set url = reports.url %}
+        {% if url %}
+            {% set full = url.profiles['url+page+whois'] %}
+            <p class="muted">Held-out test split of the UCI Phishing Websites dataset after removing {{ url.dataset.duplicates_removed }} duplicate rows ({{ url.dataset.rows_after_deduplication }} unique rows, {{ url.dataset.split }}). Generated {{ ui.local_time(url.generated_at) }}.</p>
+            <div class="metrics">
+                <div><span class="metric__value">{{ '%.1f'|format(full.test_accuracy * 100) }}%</span><span class="metric__label">Accuracy</span></div>
+                <div><span class="metric__value">{{ '%.1f'|format(full.test_precision_phishing * 100) }}%</span><span class="metric__label">Precision (phishing)</span></div>
+                <div><span class="metric__value">{{ '%.1f'|format(full.test_recall_phishing * 100) }}%</span><span class="metric__label">Recall (phishing)</span></div>
+                <div><span class="metric__value">{{ '%.3f'|format(full.test_roc_auc) }}</span><span class="metric__label">ROC AUC</span></div>
+            </div>
+            <p class="small muted">Figures above are for the model with URL, page content and WHOIS available. When an input cannot be measured, the app uses the matching model below.</p>
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <caption class="visually-hidden">Test metrics by available inputs</caption>
+                    <thead><tr><th scope="col">Inputs available</th><th scope="col" class="num">Features</th><th scope="col" class="num">Accuracy</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">F1</th><th scope="col" class="num">5-fold CV</th></tr></thead>
+                    <tbody>
+                    {% for name, item in url.profiles.items() %}
+                        <tr><th scope="row">{{ item.description }}</th><td class="num" data-label="Features">{{ item.features|length }}</td><td class="num" data-label="Accuracy"><strong>{{ '%.3f'|format(item.test_accuracy) }}</strong></td><td class="num" data-label="Precision">{{ '%.3f'|format(item.test_precision_phishing) }}</td><td class="num" data-label="Recall">{{ '%.3f'|format(item.test_recall_phishing) }}</td><td class="num" data-label="F1">{{ '%.3f'|format(item.test_f1_phishing) }}</td><td class="num" data-label="5-fold CV">{{ '%.3f'|format(item.cv_accuracy_mean) }} ± {{ '%.3f'|format(item.cv_accuracy_std) }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="columns">
+                <div class="stack">
+                    <h3>Confusion matrix</h3>
+                    {% set matrix = full.confusion_matrix.rows_true_columns_predicted %}
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th scope="col">True class</th><th scope="col" class="num">Predicted phishing</th><th scope="col" class="num">Predicted legitimate</th></tr></thead>
+                            <tbody>
+                                <tr><th scope="row">Phishing</th><td class="num"><strong>{{ matrix[0][0] }}</strong></td><td class="num">{{ matrix[0][1] }}</td></tr>
+                                <tr><th scope="row">Legitimate</th><td class="num">{{ matrix[1][0] }}</td><td class="num"><strong>{{ matrix[1][1] }}</strong></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="stack">
+                    <h3>Features not used by the model</h3>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th scope="col">Feature</th><th scope="col">Reason</th></tr></thead>
+                            <tbody>{% for name, reason in url.excluded_features.items() %}<tr><th scope="row"><code>{{ name }}</code></th><td class="small">{{ reason }}</td></tr>{% endfor %}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <p class="caveat">{{ url.caveat }}</p>
+        {% else %}
+            <div class="empty"><p>No URL model report yet.</p><p>Run <code>python train_url_model.py</code>.</p></div>
+        {% endif %}
+    </section>
+
+    <section class="block stack" aria-labelledby="text-metrics-title">
+        <div class="block__title"><h2 id="text-metrics-title">Text analysis: rule set</h2></div>
+        {% set text = reports.text %}
+        {% if text %}
+            <p class="muted">{{ text.dataset_note }}</p>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col">Class</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">Messages</th></tr></thead>
+                    <tbody>
+                    {% for label, item in text.per_class.items() %}<tr><th scope="row">{{ label|capitalize }}</th><td class="num">{{ '%.3f'|format(item.precision) }}</td><td class="num">{{ '%.3f'|format(item.recall) }}</td><td class="num">{{ item.support }}</td></tr>{% endfor %}
+                    </tbody>
+                    <tfoot><tr><th scope="row">Overall accuracy</th><td class="num" colspan="3"><strong>{{ '%.1f'|format(text.accuracy * 100) }}%</strong> of {{ text.rows }}</td></tr></tfoot>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty"><p>Not evaluated yet.</p><p>Run <code>python evaluate_models.py --text</code>.</p></div>
+        {% endif %}
+    </section>
+
+    <section class="block stack" aria-labelledby="logo-metrics-title">
+        <div class="block__title"><h2 id="logo-metrics-title">Logo detection: image classifier</h2></div>
+        {% set logo = reports.logo %}
+        {% if logo %}
+            <p class="muted">{{ logo.dataset_note }}</p>
+            <div class="metrics">
+                <div><span class="metric__value">{{ '%.1f'|format(logo.accuracy * 100) }}%</span><span class="metric__label">Accuracy ({{ logo.images }} images)</span></div>
+                <div><span class="metric__value">{{ '%.3f'|format(logo.precision_fake) }}</span><span class="metric__label">Precision (fake)</span></div>
+                <div><span class="metric__value">{{ '%.3f'|format(logo.recall_fake) }}</span><span class="metric__label">Recall (fake)</span></div>
+            </div>
+        {% else %}
+            <div class="empty"><p>Not evaluated yet.</p><p>With TensorFlow installed, run <code>python evaluate_models.py --logo</code>.</p></div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

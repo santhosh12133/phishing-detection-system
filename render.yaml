@@ -1,0 +1,22 @@
+# Render.com blueprint: New > Blueprint > select this repository.
+# The free plan has 512 MB RAM, too little for TensorFlow, so the logo check is left out here.
+# Use a plan with at least 2 GB RAM and INSTALL_LOGO=1 to include it.
+services:
+  - type: web
+    name: phishing-detection
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: INSTALL_LOGO
+        value: "0"
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: PHISHING_APP_USERNAME
+        value: analyst
+      - key: PHISHING_APP_PASSWORD_HASH
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "1"

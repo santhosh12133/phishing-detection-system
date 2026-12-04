@@ -1,0 +1,219 @@
+{
+  "generated_at": "2026-12-03T16:50:27+00:00",
+  "algorithm": "GradientBoostingClassifier (scikit-learn 1.9.1)",
+  "dataset": {
+    "file": "model/phishing.csv",
+    "rows_original": 11054,
+    "rows_after_deduplication": 5849,
+    "duplicates_removed": 5205,
+    "phishing_rows": 3019,
+    "legitimate_rows": 2830,
+    "train_rows": 4679,
+    "test_rows": 1170,
+    "split": "stratified 80/20, random_state=42"
+  },
+  "excluded_features": {
+    "WebsiteTraffic": "needs the discontinued Alexa rank service",
+    "PageRank": "public PageRank no longer exists",
+    "GoogleIndex": "needs a paid search API; scraping Google is unreliable",
+    "LinksPointingToPage": "needs a paid backlink API",
+    "ShortURL": "training data encodes it opposite to its definition",
+    "Redirecting//": "training data encodes it opposite to its definition",
+    "DomainRegLen": "training data encodes it opposite to its definition",
+    "HTTPSDomainURL": "training data encodes it opposite to its definition",
+    "AbnormalURL": "training data encodes it opposite to its definition"
+  },
+  "profiles": {
+    "url+page+whois": {
+      "description": "URL, page content and WHOIS domain age",
+      "features": [
+        "UsingIP",
+        "LongURL",
+        "Symbol@",
+        "PrefixSuffix-",
+        "SubDomains",
+        "HTTPS",
+        "NonStdPort",
+        "StatsReport",
+        "Favicon",
+        "RequestURL",
+        "AnchorURL",
+        "LinksInScriptTags",
+        "ServerFormHandler",
+        "InfoEmail",
+        "WebsiteForwarding",
+        "StatusBarCust",
+        "DisableRightClick",
+        "UsingPopupWindow",
+        "IframeRedirection",
+        "AgeofDomain",
+        "DNSRecording"
+      ],
+      "params": {
+        "learning_rate": 0.05,
+        "max_depth": 5,
+        "n_estimators": 300
+      },
+      "cv_accuracy_mean": 0.9406,
+      "cv_accuracy_std": 0.0103,
+      "test_accuracy": 0.9342,
+      "test_precision_phishing": 0.9399,
+      "test_recall_phishing": 0.9321,
+      "test_f1_phishing": 0.936,
+      "test_roc_auc": 0.9853,
+      "confusion_matrix": {
+        "labels": [
+          "phishing",
+          "legitimate"
+        ],
+        "rows_true_columns_predicted": [
+          [
+            563,
+            41
+          ],
+          [
+            36,
+            530
+          ]
+        ]
+      }
+    },
+    "url+page": {
+      "description": "URL and page content (WHOIS unavailable)",
+      "features": [
+        "UsingIP",
+        "LongURL",
+        "Symbol@",
+        "PrefixSuffix-",
+        "SubDomains",
+        "HTTPS",
+        "NonStdPort",
+        "StatsReport",
+        "Favicon",
+        "RequestURL",
+        "AnchorURL",
+        "LinksInScriptTags",
+        "ServerFormHandler",
+        "InfoEmail",
+        "WebsiteForwarding",
+        "StatusBarCust",
+        "DisableRightClick",
+        "UsingPopupWindow",
+        "IframeRedirection"
+      ],
+      "params": {
+        "learning_rate": 0.3,
+        "max_depth": 4,
+        "n_estimators": 300
+      },
+      "cv_accuracy_mean": 0.9363,
+      "cv_accuracy_std": 0.0104,
+      "test_accuracy": 0.9179,
+      "test_precision_phishing": 0.9305,
+      "test_recall_phishing": 0.9089,
+      "test_f1_phishing": 0.9196,
+      "test_roc_auc": 0.9811,
+      "confusion_matrix": {
+        "labels": [
+          "phishing",
+          "legitimate"
+        ],
+        "rows_true_columns_predicted": [
+          [
+            549,
+            55
+          ],
+          [
+            41,
+            525
+          ]
+        ]
+      }
+    },
+    "url+whois": {
+      "description": "URL and WHOIS domain age (page unavailable)",
+      "features": [
+        "UsingIP",
+        "LongURL",
+        "Symbol@",
+        "PrefixSuffix-",
+        "SubDomains",
+        "HTTPS",
+        "NonStdPort",
+        "StatsReport",
+        "AgeofDomain",
+        "DNSRecording"
+      ],
+      "params": {
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "n_estimators": 300
+      },
+      "cv_accuracy_mean": 0.901,
+      "cv_accuracy_std": 0.0166,
+      "test_accuracy": 0.8846,
+      "test_precision_phishing": 0.8981,
+      "test_recall_phishing": 0.8758,
+      "test_f1_phishing": 0.8868,
+      "test_roc_auc": 0.9493,
+      "confusion_matrix": {
+        "labels": [
+          "phishing",
+          "legitimate"
+        ],
+        "rows_true_columns_predicted": [
+          [
+            529,
+            75
+          ],
+          [
+            60,
+            506
+          ]
+        ]
+      }
+    },
+    "url": {
+      "description": "URL text only (page and WHOIS unavailable)",
+      "features": [
+        "UsingIP",
+        "LongURL",
+        "Symbol@",
+        "PrefixSuffix-",
+        "SubDomains",
+        "HTTPS",
+        "NonStdPort",
+        "StatsReport"
+      ],
+      "params": {
+        "learning_rate": 0.1,
+        "max_depth": 5,
+        "n_estimators": 100
+      },
+      "cv_accuracy_mean": 0.8966,
+      "cv_accuracy_std": 0.0135,
+      "test_accuracy": 0.8761,
+      "test_precision_phishing": 0.9062,
+      "test_recall_phishing": 0.8477,
+      "test_f1_phishing": 0.876,
+      "test_roc_auc": 0.9405,
+      "confusion_matrix": {
+        "labels": [
+          "phishing",
+          "legitimate"
+        ],
+        "rows_true_columns_predicted": [
+          [
+            512,
+            92
+          ],
+          [
+            53,
+            513
+          ]
+        ]
+      }
+    }
+  },
+  "caveat": "Metrics are measured on the UCI Phishing Websites dataset. Live URLs differ from that dataset, so real-world accuracy must be measured separately on recent, labelled URLs."
+}

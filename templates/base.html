@@ -1,0 +1,80 @@
+{% import '_ui.html' as ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · Phishing Detection</title>
+    <meta name="color-scheme" content="light">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {# Not deferred: it must mark <html> before first paint so the phone menu never flashes open. #}
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+{% if session.get('authenticated') %}
+{% set endpoint = request.endpoint %}
+{% macro nav_item(target, label, also=()) -%}
+    <a class="nav-link" href="{{ url_for(target) }}"{% if endpoint == target or endpoint in also %} aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+<div class="app">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar__top">
+            <a class="wordmark" href="{{ url_for('first') }}">Phishing Detection</a>
+            <button class="button button--quiet menu-button" type="button" aria-controls="primary-nav" aria-expanded="false" data-menu-toggle>
+                <span data-menu-icon="open">{{ ui.icon('menu', 18) }}</span><span data-menu-icon="close" hidden>{{ ui.icon('close', 18) }}</span>
+                <span>Menu</span>
+            </button>
+        </div>
+        <nav class="sidebar__nav" id="primary-nav" aria-label="Main">
+            <div class="nav-groups">
+                <div class="nav-group">
+                    {{ nav_item('first', 'Overview') }}
+                    {{ nav_item('scan_history', 'History', ('history_detail',)) }}
+                </div>
+                <div class="nav-group">
+                    <p class="nav-group__title">Scan</p>
+                    {{ nav_item('full_scan', 'Full scan') }}
+                    {{ nav_item('index', 'URL check', ('posts',)) }}
+                    {{ nav_item('live_website_analysis', 'Live website analysis') }}
+                    {{ nav_item('text_analysis', 'Text analysis') }}
+                    {{ nav_item('logo_analysis', 'Logo check') }}
+                </div>
+                <div class="nav-group">
+                    <p class="nav-group__title">Reference</p>
+                    {{ nav_item('performance', 'Performance') }}
+                    {{ nav_item('chart', 'Datasets', ('upload', 'preview')) }}
+                    {{ nav_item('api_docs', 'API') }}
+                </div>
+            </div>
+        </nav>
+        <div class="sidebar__footer">
+            <span class="sidebar__user" title="Signed in as {{ current_user }}">{{ current_user }}</span>
+            <form action="{{ url_for('logout') }}" method="post">
+                {{ ui.csrf() }}
+                <button class="button button--quiet button--small" type="submit">Log out</button>
+            </form>
+        </div>
+    </aside>
+    <main class="app-main" id="main" tabindex="-1">
+        <div class="app-content{% block content_class %}{% endblock %}">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+</div>
+{% else %}
+<div class="guest">
+    <header class="guest-bar">
+        <a class="wordmark" href="{{ url_for('first') }}">Phishing Detection</a>
+        {% if request.endpoint != 'login' %}
+        <nav aria-label="Main"><a class="button button--secondary button--small" href="{{ url_for('login') }}">Sign in</a></nav>
+        {% endif %}
+    </header>
+    <main class="guest-main" id="main" tabindex="-1">
+        {{ self.content() }}
+    </main>
+    <footer class="guest-footer">Screening results support a decision; they do not prove that something is safe.</footer>
+</div>
+{% endif %}
+</body>
+</html>

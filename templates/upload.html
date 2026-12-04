@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Preview a CSV file{% endblock %}
+{% block content_class %} app-content--narrow{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <p class="breadcrumb"><a href="{{ url_for('chart') }}">Datasets</a> / Preview</p>
+        <h1>Preview a CSV file</h1>
+        <p>Inspect the first rows of a dataset. The file is read in memory and not saved.</p>
+    </div>
+</header>
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('preview') }}" method="post" enctype="multipart/form-data">
+        {{ ui.csrf() }}
+        {% if upload_error %}{{ ui.notice('error', upload_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="datasetfile">CSV file</label>
+            <input class="file-input" id="datasetfile" name="datasetfile" type="file" accept=".csv,text/csv" required aria-describedby="csv-hint">
+            <p class="field__hint" id="csv-hint">Up to 8 MB. An <code>Id</code> column, if present and unique, is used as the row index.</p>
+        </div>
+        <div class="form__actions">{{ ui.submit('Preview file', 'Reading…') }}</div>
+    </form>
+</section>
+{% endblock %}

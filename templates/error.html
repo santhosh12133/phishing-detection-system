@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% set titles = {400: 'Request not accepted', 404: 'Page not found', 405: 'Action not allowed', 413: 'Upload too large', 429: 'Too many requests', 500: 'Something went wrong'} %}
+{% block title %}{{ titles.get(code, 'Error') }}{% endblock %}
+{% block content_class %} app-content--narrow{% endblock %}
+{% block content %}
+<div class="panel">
+    <div class="panel__body stack">
+        <p class="small muted">Error {{ code }}</p>
+        <h1>{{ titles.get(code, 'Error') }}</h1>
+        <p>{{ message }}</p>
+        <div class="form__actions">
+            {% if session.get('authenticated') %}
+                <a class="button button--primary" href="{{ url_for('first') }}">Go to overview</a>
+                <a class="button button--secondary" href="{{ url_for('scan_history') }}">Open history</a>
+            {% else %}
+                <a class="button button--primary" href="{{ url_for('first') }}">Go to home page</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

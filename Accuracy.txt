@@ -1,0 +1,17 @@
+Detection of Phishing Websites Using Machine Learning.
+
+Algorithm / Model Used: Gradient Boosting Classifier (one model per set of available features).
+
+Evaluation: UCI Phishing Websites dataset, 5,205 duplicate rows removed (5,849 unique rows),
+stratified 80/20 split, hyperparameters chosen by 5-fold cross-validation on the training split.
+
+All features available (URL + page + WHOIS, 21 features):
+  Test accuracy:          0.934
+  Phishing precision:     0.940
+  Phishing recall:        0.932
+  ROC AUC:                0.985
+  5-fold CV accuracy:     0.941 +/- 0.010
+
+The earlier figures (training 0.989, test 0.974) were inflated because duplicate rows appeared
+in both the training and test sets. Full report: model/url_model_metrics.json (written by
+train_url_model.py).

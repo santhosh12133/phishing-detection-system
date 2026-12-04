@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}API{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>REST API</h1>
+        <p>Call every check from scripts or other services. Requests and responses are JSON.</p>
+    </div>
+</header>
+
+<div class="stack-lg">
+    {% if api_enabled %}
+        {{ ui.notice('success', 'The API is enabled. Send a key in the X-API-Key header (or Authorization: Bearer).') }}
+    {% else %}
+        {% call ui.notice('warning') %}<strong>The API is switched off</strong> because no key is configured. Follow the setup steps below.{% endcall %}
+    {% endif %}
+
+    <section class="block" aria-labelledby="setup-title">
+        <div class="block__title"><h2 id="setup-title">Setup</h2></div>
+        <div>
+            <ol class="stack">
+                <li>Create a key: <code>python -c "import secrets; print(secrets.token_urlsafe(32))"</code></li>
+                <li>Add it to the <code>.env</code> file next to <code>app.py</code>: <code>PHISHING_API_KEYS=myapp:YOUR-KEY</code>. Separate several keys with commas. Keys shorter than 16 characters are ignored.</li>
+                <li>Restart the app. API scans appear in History with the key name as their source. Each key may make 60 requests per minute (<code>RATE_LIMIT_API</code>).</li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="block" aria-labelledby="endpoints-title">
+        <div class="block__title"><h2 id="endpoints-title">Endpoints</h2><p>Base URL <span class="mono">{{ base_url }}/api/v1</span></p></div>
+        <div>
+            <div class="endpoint">
+                <p><span class="method">POST</span><span class="endpoint__path">/api/v1/scan</span></p>
+                <p class="muted">Full scan. Any combination of <code>url</code>, <code>message</code> and an <code>image</code> file (multipart when an image is included).</p>
+<pre class="code-block">curl -X POST {{ base_url }}/api/v1/scan \
+  -H "X-API-Key: YOUR-KEY" -H "Content-Type: application/json" \
+  -d '{"url": "http://paypal.com.verify-login.xyz/signin", "message": "Urgent: verify your password"}'</pre>
+            </div>
+            <div class="endpoint"><p><span class="method">POST</span><span class="endpoint__path">/api/v1/url</span></p><p class="muted">URL model, warning signs and all 30 measured features. Body <code>{"url": "…"}</code>.</p></div>
+            <div class="endpoint"><p><span class="method">POST</span><span class="endpoint__path">/api/v1/live</span></p><p class="muted">Live website analysis with page details and the URL model. Body <code>{"url": "…"}</code>.</p></div>
+            <div class="endpoint"><p><span class="method">POST</span><span class="endpoint__path">/api/v1/text</span></p><p class="muted">Text analysis. Body <code>{"message": "…"}</code>.</p></div>
+            <div class="endpoint">
+                <p><span class="method">POST</span><span class="endpoint__path">/api/v1/logo</span></p>
+                <p class="muted">Logo check. Multipart form with the file in field <code>image</code>. Returns 503 when TensorFlow is not installed.</p>
+<pre class="code-block">curl -X POST {{ base_url }}/api/v1/logo -H "X-API-Key: YOUR-KEY" -F "image=@logo.png"</pre>
+            </div>
+            <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/scans</span></p><p class="muted">Saved scans. Query: <code>kind</code> (full, url, live, text, logo), <code>level</code> (high, elevated, low), <code>q</code>, <code>limit</code> (≤ 200), <code>offset</code>.</p></div>
+            <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/scans/&lt;id&gt;</span> <span class="method">DELETE</span></p><p class="muted">Read or delete one saved scan.</p></div>
+            <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/health</span></p><p class="muted">No key required. Returns <code>{"status": "ok", "api_enabled": true}</code>.</p></div>
+        </div>
+    </section>
+
+    <div class="columns">
+        <section class="block" aria-labelledby="response-title">
+        <div class="block__title"><h2 id="response-title">Response shape</h2></div>
+        <div>
+<pre class="code-block">{
+  "scan_id": "4f0c…",
+  "kind": "full",
+  "overall": {"level": "high", "label": "Likely phishing: …"},
+  "reasons": ["URL model (Gradient Boosting): …"],
+  "modules": [{"title": "…", "level": "high", …}],
+  "result": {…}
+}</pre>
+            </div>
+        </section>
+        <section class="block stack" aria-labelledby="errors-title">
+        <div class="block__title"><h2 id="errors-title">Errors</h2></div>
+        <div>
+                <p class="muted">Errors are JSON: <code>{"error": {"status": 401, "message": "Invalid API key."}}</code></p>
+                <dl class="facts small">
+                    <dt>400</dt><dd>Invalid input</dd>
+                    <dt>401</dt><dd>Missing or wrong key</dd>
+                    <dt>404</dt><dd>Unknown scan or path</dd>
+                    <dt>413</dt><dd>Upload over 8 MB</dd>
+                    <dt>429</dt><dd>Rate limit reached</dd>
+                    <dt>502 / 504</dt><dd>Website unreachable or too slow</dd>
+                    <dt>503</dt><dd>API switched off, or TensorFlow missing</dd>
+                </dl>
+            </div>
+        </section>
+    </div>
+    <p class="caveat">Keep keys secret: a key can run scans and read the whole scan history. On Windows Command Prompt, replace the trailing <code>\</code> in the curl examples with <code>^</code>.</p>
+</div>
+{% endblock %}

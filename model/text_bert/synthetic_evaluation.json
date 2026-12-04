@@ -1,0 +1,50 @@
+{
+  "base_model": "google/bert_uncased_L-2_H-128_A-2",
+  "training_data": "synthetic templates; not a real-world benchmark",
+  "rows": 6000,
+  "class_counts": {
+    "0": 7,
+    "1": 5,
+    "2": 4
+  },
+  "split_rows": {
+    "train": 4200,
+    "validation": 600,
+    "test": 1200
+  },
+  "epochs": 1,
+  "seed": 42,
+  "synthetic_test_metrics": {
+    "low": {
+      "precision": 1.0,
+      "recall": 0.9925,
+      "f1-score": 0.9962358845671266,
+      "support": 400
+    },
+    "phishing": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 400
+    },
+    "threat": {
+      "precision": 0.9925558312655087,
+      "recall": 1.0,
+      "f1-score": 0.9962640099626401,
+      "support": 400
+    },
+    "accuracy": 0.9975,
+    "macro avg": {
+      "precision": 0.9975186104218362,
+      "recall": 0.9975,
+      "f1-score": 0.9974999648432555,
+      "support": 1200
+    },
+    "weighted avg": {
+      "precision": 0.9975186104218362,
+      "recall": 0.9975,
+      "f1-score": 0.9974999648432556,
+      "support": 1200
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Full scan{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Full scan</h1>
+        <p>Run every applicable check at once and get one combined result. The website is fetched only once.</p>
+    </div>
+</header>
+
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('full_scan') }}#result" method="post" enctype="multipart/form-data" novalidate>
+        {{ ui.csrf() }}
+        {% if scan_error %}{{ ui.notice('error', scan_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="url">Website URL</label>
+            <input class="input input--mono" id="url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com" value="{{ form.url }}">
+        </div>
+        <div class="field">
+            <label class="field__label" for="message">Email or message <span class="optional">(optional)</span></label>
+            <textarea class="textarea" id="message" name="message" rows="4" maxlength="20000" aria-describedby="message-hint">{{ form.message }}</textarea>
+            <p class="field__hint" id="message-hint">Paste the message that contained the link to check its wording too.</p>
+        </div>
+        <div class="field">
+            <label class="field__label" for="image">Logo image <span class="optional">(optional)</span></label>
+            <input class="file-input" id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico">
+        </div>
+        <div class="form__actions">{{ ui.submit('Run full scan', 'Scanning…') }}<span class="small muted">Any combination of fields works.</span></div>
+    </form>
+</section>
+
+{% if scan %}
+<section class="stack section" id="result" tabindex="-1" aria-labelledby="scan-result-title">
+    <h2 id="scan-result-title" class="visually-hidden">Combined result</h2>
+    {{ ui.scan_summary(scan) }}
+    {{ ui.saved_scan(scan_id) }}
+    <p class="caveat">The overall result is the most serious result of any module. Screening results are indicators, not proof; a low result does not guarantee safety.</p>
+</section>
+{% endif %}
+{% endblock %}

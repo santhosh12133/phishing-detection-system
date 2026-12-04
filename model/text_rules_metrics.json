@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-03T16:53:31+00:00",
+  "rows": 6000,
+  "accuracy": 0.9968,
+  "per_class": {
+    "low": {
+      "precision": 0.9906,
+      "recall": 1.0,
+      "support": 2000
+    },
+    "phishing": {
+      "precision": 1.0,
+      "recall": 0.9905,
+      "support": 2000
+    },
+    "threat": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 2000
+    }
+  },
+  "dataset_note": "Measured on 6000 template-generated (synthetic) messages labelled low, phishing or threat. The rules were refined after reviewing this set's misses, and synthetic text is easier than real email, so treat this as a consistency check, not real-world accuracy."
+}
