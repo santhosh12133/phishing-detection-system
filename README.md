@@ -44,7 +44,8 @@ the popular list; none of those was called Phishing.
 **Live test** (Reference › Accuracy test, on the Render server, pages opened): 300 held-out links,
 73% of phishing marked Phishing (80% with the known-bad lists), 83% Phishing or Suspicious; 3 of 150
 genuine sites marked Phishing. Two of those three came from a broken certificate counting as a strong
-sign; that and two other bugs it exposed are fixed. Only 34% of the reported phishing pages still
+sign; that and two other bugs it exposed are fixed. Rerun on the same 300 links after the fixes:
+72.7% of phishing marked Phishing (79.3% with the lists), 1 of 150 genuine sites marked Phishing (0.7%). Only 34% of the reported phishing pages still
 opened (most are taken down quickly). The old UCI page-structure model scored an AUC of 0.63 on live
 pages, barely better than chance.
 

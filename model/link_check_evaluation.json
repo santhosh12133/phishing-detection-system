@@ -55,5 +55,23 @@
       "real-word site names treated as random ('y' not counted as a vowel)",
       "hosting platform's domain age counted for pages published on it (weebly, blogspot)"
     ]
+  },
+  "live_test_after_fixes": {
+    "date": "2026-12-04 16:07 IST",
+    "sample": "the same 300 links",
+    "full_check_without_lists": {
+      "phishing_verdict": 0.727,
+      "phishing_or_suspicious": 0.827,
+      "genuine_called_phishing": 0.007,
+      "genuine_called_suspicious": 0.013
+    },
+    "full_check_with_known_bad_lists": {
+      "phishing_verdict": 0.793,
+      "phishing_or_suspicious": 0.867,
+      "genuine_called_phishing": 0.007
+    },
+    "remaining_false_alarm": "sai-national.org/home/ (address model)",
+    "address_model_auc": 0.9824,
+    "old_uci_page_model_auc": 0.6351
   }
 }
