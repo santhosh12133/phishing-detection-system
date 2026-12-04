@@ -40,12 +40,14 @@ BRANDS: Tuple[Brand, ...] = (
            "office365.com onedrive.com hotmail.com msn.com bing.com xbox.com skype.com windows.com azure.com "
            "sharepoint.com", "microsoft outlook office365 onedrive hotmail msoffice"),
     _brand("google", "Google", "google.com google.co.in gmail.com youtube.com googleusercontent.com gstatic.com "
-           "withgoogle.com", "google gmail"),
+           "withgoogle.com googleapis.com googlevideo.com googletagmanager.com google-analytics.com "
+           "googlesyndication.com googleadservices.com doubleclick.net googleblog.com blogger.com android.com "
+           "chrome.com youtu.be ytimg.com goo.gl g.co", "google gmail"),
     _brand("amazon", "Amazon", "amazon.com amazon.in amazon.co.uk amazon.de amazon.ca amazon.com.au amazon.co.jp "
            "amazon.fr amazon.it amazon.es amazon.ae amazon.sa amazon.com.br amazonaws.com amazonpay.in media-amazon.com "
-           "primevideo.com", "amazon amazonprime"),
+           "primevideo.com amazon-adsystem.com a2z.com ssl-images-amazon.com", "amazon amazonprime"),
     _brand("netflix", "Netflix", "netflix.com nflxext.com"),
-    _brand("facebook", "Facebook", "facebook.com fb.com fb.me messenger.com meta.com fbcdn.net", "facebook"),
+    _brand("facebook", "Facebook", "facebook.com fb.com fb.me messenger.com meta.com fbcdn.net facebookmail.com", "facebook"),
     _brand("instagram", "Instagram", "instagram.com cdninstagram.com"),
     _brand("whatsapp", "WhatsApp", "whatsapp.com whatsapp.net wa.me"),
     _brand("linkedin", "LinkedIn", "linkedin.com licdn.com"),
@@ -171,15 +173,53 @@ def _distance_at_most_one(first: str, second: str) -> bool:
     return edits + (len(second) - index_second) <= 1
 
 
+# Global brands that run a local site in almost every country (google.com.hk, amazon.de, apple.co.in).
+# For these, <name>.<country> and <name>.<com|co|...>.<country> count as official. Regional brands
+# (Indian banks, government sites) are matched only on the exact domains listed above.
+_COUNTRY_SITE_LABELS: FrozenSet[str] = frozenset(
+    """google youtube amazon apple microsoft bing paypal netflix facebook instagram whatsapp yahoo ebay
+    dhl fedex hsbc citi citibank americanexpress linkedin spotify adobe dropbox""".split()
+)
+_COUNTRY_SECOND_LEVELS: FrozenSet[str] = frozenset("com co org net ne or ac gov edu".split())
+
+
+def _country_site_of(domain: str, brand: Brand) -> bool:
+    labels = domain.lower().split(".")
+    if len(labels) not in (2, 3) or labels[0] not in _COUNTRY_SITE_LABELS:
+        return False
+    if labels[0] not in {official.split(".", 1)[0] for official in brand.domains}:
+        return False
+    country = labels[-1]
+    if len(country) != 2 or not country.isalpha():
+        return False
+    return len(labels) == 2 or labels[1] in _COUNTRY_SECOND_LEVELS
+
+
 def is_official(domain: str, brand: Brand) -> bool:
-    return domain in brand.domains
+    return domain in brand.domains or _country_site_of(domain, brand)
 
 
 def owner_of(domain: str) -> Optional[Brand]:
     """The brand that owns this registrable domain, if it is one of the catalogue's official domains."""
     for brand in BRANDS:
-        if domain in brand.domains:
+        if is_official(domain, brand):
             return brand
+    return None
+
+
+def host_mention(host: str, brand: Brand) -> Optional[str]:
+    """How the brand's name appears in a host: 'word' (paypal-login.xyz), 'part' (securepaypal.top) or None."""
+    labels = host.lower().split(".")
+    host_words = set()
+    for label in labels:
+        host_words.update(words(label))
+    joined = "".join(labels)
+    for token in brand.tokens:
+        if token in host_words:
+            return "word"
+    for token in brand.tokens:
+        if token not in _WHOLE_WORD_ONLY and len(token) >= 5 and token in joined:
+            return "part"
     return None
 
 

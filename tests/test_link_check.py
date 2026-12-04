@@ -56,6 +56,9 @@ HOTLINK = b"""<html><head><title>Account verification</title>
 <link rel="icon" href="https://www.paypalobjects.com/webstatic/icon/pp258.png"></head><body>
 <img class="site-logo" src="https://www.paypalobjects.com/webstatic/mktg/logo/pp_cc_mark_111x69.jpg">
 <form><input type="password"></form><p>Sign in to your PayPal account to continue.</p></body></html>"""
+GOOGLE = (b"""<html><head><title>Google</title><link rel="icon" href="/favicon.ico"></head><body>
+<img alt="Google" src="/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png"><form action="/search">
+<input name="q"></form><p>Google offered in English. (c) 2026 Google</p></body></html>""")
 CARD_FORM = (b"""<html><head><title>Rewards</title></head><body><h1>Claim your reward</h1>
 <form action="/pay"><input name="cardnumber" placeholder="Card number"><input name="cvv"></form></body></html>""")
 
@@ -67,6 +70,12 @@ SITES = {
     "grandmas-kitchen.com": (RECIPE, {}),
     "rewards-centre.example": (CARD_FORM, {}),
     "account-verify-center.com": (HOTLINK, {}),
+    "www.google.com": (GOOGLE, {"/favicon.ico": OTHER_ICON}, "https://www.google.com.hk/"),
+    "www.google.com.hk": (GOOGLE, {"/favicon.ico": OTHER_ICON}),
+    "www.amazon.de": (b"<html><head><title>Amazon.de</title></head><body><img alt='Amazon logo' src='/logo.png'>"
+                      b"<form><input type='password'></form><p>Amazon</p></body></html>", {}),
+    "netflixtechblog.com": (b"<html><head><title>Netflix TechBlog</title><meta property='og:site_name' "
+                            b"content='Netflix TechBlog'></head><body><h1>Engineering</h1></body></html>", {}),
 }
 
 
@@ -74,8 +83,11 @@ def fake_fetch(url, max_bytes, deadline=None, same_origin_only=False):
     parts = urlsplit(url)
     if parts.hostname not in SITES:
         raise live_analysis.LiveAnalysisError("The website hostname could not be resolved.", 502)
-    html, files = SITES[parts.hostname]
+    html, files = SITES[parts.hostname][:2]
+    final = SITES[parts.hostname][2] if len(SITES[parts.hostname]) > 2 else None
     path = parts.path or "/"
+    if final and path == "/":
+        return fake_fetch(final, max_bytes, deadline, same_origin_only)
     if path in files:
         return live_analysis._FetchedResource(url, 200, "image/png", files[path], ["93.184.216.34"], tls_verified=True)
     if path.endswith((".png", ".ico", ".svg")):
@@ -151,6 +163,31 @@ class LinkCheckTests(unittest.TestCase):
         self.assertIsNone(result["logo_compare"])
         self.assertIn("official website", result["headline"])
 
+    def test_country_site_redirect_is_official(self):
+        # Seen live: Render's Singapore server is sent from google.com to google.com.hk.
+        result = check("https://www.google.com/")
+        self.assertEqual(result["domain"], "google.com.hk")
+        self.assertEqual(result["level"], "low")
+        self.assertTrue(result["brand"]["official"])
+        self.assertFalse({"impersonation", "brand_in_address", "redirect_other", "thin_page"} & keys(result))
+
+    def test_country_sites_of_global_brands_are_official(self):
+        for domain, key in (("google.com.hk", "google"), ("amazon.de", "amazon"), ("apple.co.in", "apple"),
+                            ("google.co.uk", "google"), ("paypal.fr", "paypal")):
+            with self.subTest(domain=domain):
+                self.assertEqual(brands.owner_of(domain).key, key)
+        for domain in ("google.xyz", "google-login.com", "paypal.com.hk.evil.top", "sbi.co.uk", "hdfcbank.in"):
+            with self.subTest(domain=domain):
+                self.assertIsNone(brands.owner_of(domain))
+        self.assertEqual(check("https://www.amazon.de/")["level"], "low")
+
+    def test_brand_inside_a_longer_name_is_only_a_caution(self):
+        result = check("https://netflixtechblog.com/")
+        self.assertEqual(result["level"], "low")
+        self.assertIn("brand_claim", keys(result))
+        self.assertFalse({"brand_in_address", "impersonation"} & keys(result))
+        self.assertIn("brand_in_address", keys(check("https://securenetflixlogin.top/")))
+
     def test_articles_and_recipes_do_not_claim_a_brand(self):
         for url in ("https://dailymarkets.com/paypal", "https://grandmas-kitchen.com/apple-pie"):
             with self.subTest(url=url):
@@ -164,6 +201,9 @@ class LinkCheckTests(unittest.TestCase):
         self.assertIn("impersonation", keys(result))
         self.assertEqual(result["level"], "high")
         self.assertIn("logo loaded from PayPal's servers", result["brand"]["evidence"])
+
+    def test_brand_name_without_a_form_is_not_impersonation(self):
+        self.assertNotIn("impersonation", keys(check("https://dailymarkets.com/paypal")))
 
     def test_card_form_on_unknown_site_is_flagged(self):
         self.assertIn("sensitive_form", keys(check("https://rewards-centre.example/")))

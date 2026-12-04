@@ -408,13 +408,27 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     for host in dict.fromkeys([extraction.host, final_host]):
         if _host_is_ip(host):
             continue
+        host_domain = registered_domain(host)
         for brand in brands.brands_in_host(host):
-            if not brands.is_official(registered_domain(host), brand):
+            if brands.is_official(host_domain, brand):
+                continue
+            # "paypal-login.xyz" names the brand outright. A name hidden inside a longer word
+            # ("netflixtechblog.com") is only a strong sign together with other scam patterns.
+            label = _domain_label(host_domain)
+            scam_context = ("-" in label or _tld(host) in brands.RISKY_TLDS
+                            or host_domain in brands.FREE_HOSTING_DOMAINS
+                            or any(word in host.replace(".", "") for word in _SUSPICIOUS_HOST_WORDS if len(word) >= 5))
+            if brands.host_mention(host, brand) == "word" or scam_context:
                 _signal(signals, "brand_in_address",
                         "The address uses the name '{}' but the website is {}, not {}'s official {}.".format(
-                            brand.name, registered_domain(host), brand.name, brand.main_domain),
+                            brand.name, host_domain, brand.name, brand.main_domain),
                         35, "danger", "address")
-                break
+            else:
+                _signal(signals, "brand_in_name",
+                        "The website name contains '{}', but {} is not {}'s official website.".format(
+                            brand.name, host_domain, brand.name),
+                        15, "warning", "address")
+            break
         lookalike = brands.lookalike_of(registered_domain(host))
         if lookalike:
             _signal(signals, "lookalike",
@@ -422,7 +436,8 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
                         registered_domain(host), lookalike[0].name, lookalike[0].main_domain),
                     40, "danger", "address")
 
-    if extraction.domain != final_domain and live and not is_ip:
+    same_owner = owner is not None and brands.owner_of(extraction.domain) is owner
+    if extraction.domain != final_domain and live and not is_ip and not same_owner:
         _signal(signals, "redirect_other", "The link sends you on to a different website: {}.".format(final_domain),
                 10, "warning", "address")
     if extraction.domain in live_analysis_shorteners() or extraction.host in live_analysis_shorteners():
@@ -549,7 +564,7 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
                     "The page text " + _join_words([_WORDING.get(finding["name"], finding["description"].rstrip(".").lower())
                                                     for finding in wording]) + ".",
                     min(25, sum(int(finding["weight"]) for finding in wording)), "warning", "page")
-        if len(page_text) < 200 and inputs and forms:
+        if len(page_text) < 200 and (password_forms or sensitive_form):
             _signal(signals, "thin_page", "The page is almost empty apart from a form to fill in.", 10, "warning", "page")
         refresh = soup.find("meta", attrs={"http-equiv": re.compile("^refresh$", re.I)})
         if refresh and "url=" in (refresh.get("content") or "").lower():
@@ -568,7 +583,8 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     brand = claimed
     if brand is None:
         for host in (final_host, extraction.host):
-            found = [item for item in brands.brands_in_host(host) if not brands.is_official(registered_domain(host), item)]
+            found = [item for item in brands.brands_in_host(host) if not brands.is_official(registered_domain(host), item)
+                     and any(sig["key"] == "brand_in_address" for sig in signals)]
             look = brands.lookalike_of(registered_domain(host))
             if found or look:
                 brand = found[0] if found else look[0]
@@ -581,10 +597,19 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     impersonation = claimed is not None and not official
 
     if impersonation:
-        _signal(signals, "impersonation",
-                "This page presents itself as {} (from its {}), but it is not on {}'s website ({}).".format(
-                    claimed.name, ", ".join(claim_evidence[:3]), claimed.name, claimed.main_domain),
-                45, "danger", "brand")
+        # Blogs, resellers and partner pages also use a brand's name. It is impersonation when the page
+        # asks for private details, or the address itself is built to look like the brand.
+        address_fakes_brand = any(item["key"] in ("brand_in_address", "lookalike") for item in signals)
+        if password_forms or sensitive_form or address_fakes_brand:
+            _signal(signals, "impersonation",
+                    "This page presents itself as {} (from its {}), but it is not on {}'s website ({}).".format(
+                        claimed.name, ", ".join(claim_evidence[:3]), claimed.name, claimed.main_domain),
+                    45, "danger", "brand")
+        else:
+            _signal(signals, "brand_claim",
+                    "The page uses {}'s name but is not on {}. Fine for a blog or partner site, but don't sign in "
+                    "to {} from here.".format(claimed.name, claimed.main_domain, claimed.name),
+                    15, "warning", "brand")
 
     logo = live["logo"] if live else None
     page_logo_bytes = _bytes_from_data_uri(logo.get("image_data_uri") if logo else None)
@@ -605,11 +630,21 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
                 "The page shows no logo we could read." if not page_logo_bytes
                 else "The official logo could not be downloaded for comparison."),
         }
+        if logo_compare["match"] and claimed is not None and not any(item["key"] == "impersonation" for item in signals):
+            signals[:] = [item for item in signals if item["key"] != "brand_claim"]
+            _signal(signals, "impersonation",
+                    "This page presents itself as {} (from its {}), but it is not on {}'s website ({}).".format(
+                        claimed.name, ", ".join(claim_evidence[:3]), claimed.name, claimed.main_domain),
+                    45, "danger", "brand")
         if logo_compare["match"]:
             _signal(signals, "logo_copied",
                     "The page uses {}'s real logo ({}% match) on a website {} does not own.".format(
                         brand.name, comparison["similarity"], brand.name),
                     30, "danger", "brand")
+
+    # The same fact ("uses the brand's name") must not be counted twice.
+    if any(item["key"] == "brand_claim" for item in signals):
+        signals[:] = [item for item in signals if item["key"] != "brand_in_name"]
 
     # ------------------------------------------------------------------ model
     model = None
@@ -660,7 +695,8 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     level = "high" if score >= PHISHING_FROM else ("elevated" if score >= SAFE_BELOW else "low")
     signals.sort(key=lambda item: (item["severity"] != "danger", -item["points"]))
 
-    headline, advice = _explain(level, signals, claimed if impersonation else None, official and brand, fetch_error)
+    impersonated = claimed if any(item["key"] == "impersonation" for item in signals) else None
+    headline, advice = _explain(level, signals, impersonated, official and brand, fetch_error)
     return {
         "url": extraction.url,
         "final_url": final_url,

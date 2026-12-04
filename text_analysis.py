@@ -185,7 +185,8 @@ def _link_is_suspicious(candidate: str) -> bool:
     if brands.owner_of(domain) is None:
         if host.rsplit('.', 1)[-1] in brands.RISKY_TLDS:
             return True
-        if any(not brands.is_official(domain, brand) for brand in brands.brands_in_host(host)):
+        if any(not brands.is_official(domain, brand) and brands.host_mention(host, brand) == 'word'
+               for brand in brands.brands_in_host(host)):
             return True
         if brands.lookalike_of(domain) or domain in brands.FREE_HOSTING_DOMAINS:
             return True
