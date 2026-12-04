@@ -28,5 +28,32 @@
     "genuine_called_phishing": 0.0002,
     "genuine_called_suspicious": 0.0034,
     "less_popular_home_pages_called_phishing": 0.0
+  },
+  "live_test": {
+    "date": "2026-12-04",
+    "where": "Render free plan, full check with pages opened, WHOIS and logo comparison",
+    "sample": "300 links from test_data/link_check_10k_b.csv (150 phishing, 150 genuine)",
+    "full_check_without_lists": {
+      "phishing_verdict": 0.733,
+      "phishing_or_suspicious": 0.833,
+      "genuine_called_phishing": 0.02,
+      "genuine_called_suspicious": 0.033
+    },
+    "full_check_with_known_bad_lists": {
+      "phishing_verdict": 0.8,
+      "phishing_or_suspicious": 0.867,
+      "genuine_called_phishing": 0.02
+    },
+    "pages_opened": {
+      "phishing": 0.34,
+      "genuine": 0.567
+    },
+    "address_model_auc": 0.9833,
+    "old_uci_page_model_auc": 0.6293,
+    "fixed_after_this_run": [
+      "broken certificate counted as a strong sign (2 of the 3 genuine sites called phishing)",
+      "real-word site names treated as random ('y' not counted as a vowel)",
+      "hosting platform's domain age counted for pages published on it (weebly, blogspot)"
+    ]
   }
 }

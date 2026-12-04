@@ -253,6 +253,31 @@ class LinkCheckTests(unittest.TestCase):
         self.assertEqual(summary["modules"][1]["title"], "Brand and logo comparison")
 
 
+class LiveFindingsTests(unittest.TestCase):
+    """Mistakes seen in the live 300-link test on the server."""
+
+    def test_real_word_names_are_not_random(self):
+        self.assertFalse(link_check._looks_random("adventisthealthsystem"))
+        self.assertTrue(link_check._looks_random("tzsverjrzduo52siy"))
+        self.assertTrue(link_check._looks_random("4169e1"))
+
+    def test_broken_certificate_alone_is_not_phishing(self):
+        def tls_error(url, max_bytes, deadline=None, same_origin_only=False):
+            raise live_analysis.LiveAnalysisError("The website's security certificate could not be verified.", 502,
+                                                  "tls_verify")
+        with patch("live_analysis._fetch_resource", side_effect=tls_error), \
+                patch("link_check._official_icon_bytes", return_value=None):
+            result = link_check.check_link("https://owk-aqua.ru/")
+        self.assertIn("tls", keys(result))
+        self.assertNotEqual(result["level"], "high")
+
+    def test_platform_age_is_not_the_page_age(self):
+        old = whois_lookup.WhoisResult(True, datetime.now(timezone.utc) - timedelta(days=7000))
+        result = check("https://secure-account-check.web.app/", old)
+        self.assertIsNone(result["site"]["domain_age_days"])
+        self.assertFalse(any("existed" in text for text in result["good_signs"]))
+
+
 class AddressModelTests(unittest.TestCase):
     def test_model_ships_and_separates_obvious_cases(self):
         import address_model

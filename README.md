@@ -41,6 +41,13 @@ Test 2 (`test_data/link_check_10k_b.csv`) shares no website with test 1 or the t
 of its genuine links are home pages of less popular sites (rank 100,000 to 1,000,000) that are not on
 the popular list; none of those was called Phishing.
 
+**Live test** (Reference › Accuracy test, on the Render server, pages opened): 300 held-out links,
+73% of phishing marked Phishing (80% with the known-bad lists), 83% Phishing or Suspicious; 3 of 150
+genuine sites marked Phishing. Two of those three came from a broken certificate counting as a strong
+sign; that and two other bugs it exposed are fixed. Only 34% of the reported phishing pages still
+opened (most are taken down quickly). The old UCI page-structure model scored an AUC of 0.63 on live
+pages, barely better than chance.
+
 The **address model** (`address_model.py`, trained by `train_address_model.py`) is a logistic regression
 on character 3-5-grams of 400,000 real links. No host from the test set is in its training data. It is
 not applied to official brand domains or the 100,000 most visited sites (`model/popular_domains.txt`),
