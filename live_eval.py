@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import os
 import random
 import threading
 import time
@@ -163,71 +164,64 @@ def _run(size: int, jobs: int, seed: int) -> None:
     _write_progress({"status": "finished", "total": len(items), "done": len(records)})
 
 
-_child_pid: Optional[int] = None
+_child = None  # subprocess.Popen of the running test
 
 
-def _child_main(size: int, jobs: int, seed: int) -> None:
-    """Runs in a forked, low-priority process, so web requests always come first."""
-    import os
+def child_main(size: int, jobs: int, seed: int) -> None:
+    """Entry point of the separate test program (python -m live_eval SIZE JOBS SEED).
 
-    try:
-        os.nice(10)
-    except OSError:
-        pass
-    # Locks held by other threads at fork time stay locked in the child: start with fresh ones.
-    # The child reuses the parent's lists and logos (copied by fork) and starts no background work
-    # of its own: reloading 392,000 sites at low priority on a 0.1 CPU stalled the test.
+    A fresh program, not a fork of the web server: a fork copies locks that other threads hold
+    (for example inside a DNS lookup) and can stall forever. It uses the lists the web server saved
+    to disk and starts no background work of its own.
+    """
     import link_check
     import threat_feeds
-    threat_feeds._lock = threading.Lock()
-    threat_feeds._started_pid = os.getpid()
-    link_check._icon_lock = threading.Lock()
+
+    threat_feeds.load_snapshot()
     link_check._warm_pid = os.getpid()
     try:
         _run(size, jobs, seed)
     except Exception as error:
+        logger.exception("Live accuracy test failed")
         _write_progress({"status": "failed", "error": str(error)[:300]})
-    finally:
-        os._exit(0)  # never return into the web server's code
 
 
 def _child_running() -> bool:
-    import os
-
-    global _child_pid
-    if _child_pid is None:
+    global _child
+    if _child is None:
         return False
-    try:
-        pid, _status = os.waitpid(_child_pid, os.WNOHANG)
-    except ChildProcessError:
-        pid = _child_pid
-    if pid == 0:
+    if _child.poll() is None:
         return True
-    _child_pid = None
+    _child = None
     return False
 
 
 def start(size: int, jobs: int = 2, seed: int = 2026, in_process: bool = False) -> bool:
     """Start a run unless one is already running. Returns False when busy.
 
-    The run happens in a separate low-priority process (in_process=True runs it in a thread, for tests).
+    The run happens in a separate low-priority program (in_process=True runs it in a thread, for tests).
     """
-    import os
+    import subprocess
+    import sys
 
-    global _child_pid
+    global _child
     if size not in SIZES:
         raise ValueError("unsupported sample size")
     with _lock:
         if _child_running():
             return False
         _write_progress({"status": "running", "total": size, "done": 0, "started_at": time.time(), "size": size})
-        if in_process or not hasattr(os, "fork"):
+        if in_process:
             threading.Thread(target=_run, args=(size, jobs, seed), name="live-eval", daemon=True).start()
             return True
-        pid = os.fork()
-        if pid == 0:
-            _child_main(size, jobs, seed)
-        _child_pid = pid
+        import threat_feeds
+        threat_feeds.save_snapshot()
+        environment = dict(os.environ, THREAT_FEEDS_NO_REFRESH="1")
+        _child = subprocess.Popen(
+            [sys.executable, "-m", "live_eval", str(size), str(jobs), str(seed)],
+            cwd=str(Path(__file__).resolve().parent), env=environment,
+            preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None,
+        )
     return True
 
 
@@ -238,7 +232,7 @@ def state() -> Dict[str, object]:
         progress = json.loads(_progress_path().read_text())
     except (OSError, ValueError):
         progress = {}
-    if progress.get("status") == "running" and (running or _child_pid is None and time.time() - progress.get("started_at", 0) < 5):
+    if progress.get("status") == "running" and (running or time.time() - progress.get("started_at", 0) < 5):
         return progress
     if progress.get("status") == "failed":
         return progress
@@ -248,3 +242,10 @@ def state() -> Dict[str, object]:
         if progress.get("status") == "running":
             return {"status": "failed", "error": "The test stopped before it finished (the server may have restarted)."}
         return {"status": "idle"}
+
+
+if __name__ == "__main__":
+    import sys
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s live_eval: %(message)s")
+    child_main(int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))

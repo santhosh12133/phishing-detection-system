@@ -16,6 +16,7 @@ download keeps the previous copy.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -55,9 +56,9 @@ def _refresh_seconds() -> float:
 
 
 def _hash(value: str) -> int:
-    # Python's own string hash: about 20x cheaper than a cryptographic hash, which matters on a
-    # 0.1-CPU server. It differs between processes, but lists and lookups live in the same process.
-    return hash(value) & 0xFFFFFFFFFFFFFFFF
+    # 8-byte BLAKE2b: the same in every process, so a saved snapshot can be loaded by another
+    # process (the accuracy test). Loading 392,000 hosts takes about 0.4 s of CPU.
+    return int.from_bytes(hashlib.blake2b(value.encode("utf-8", "ignore"), digest_size=8).digest(), "big")
 
 
 def normalise_host(host: str) -> str:
@@ -147,6 +148,52 @@ def _download(url: str) -> str:
     return body.decode("utf-8", "replace")
 
 
+def _snapshot_path():
+    import history
+    return history.db_path().with_name("threat_feeds.npz")
+
+
+def save_snapshot() -> None:
+    """Write the loaded lists to disk so another process can use them without downloading."""
+    with _lock:
+        arrays = {"hosts__" + name: array for name, array in _lists.hosts.items()}
+        arrays.update({"urls__" + name: array for name, array in _lists.urls.items()})
+        counts = dict(_lists.counts)
+    if not arrays:
+        return
+    try:
+        path = _snapshot_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name("threat_feeds.tmp.npz")
+        np.savez(temporary, counts=np.array([json_counts(counts)]), **arrays)
+        temporary.replace(path)
+    except OSError as error:
+        logger.warning("Could not save the threat-feed snapshot: %s", error)
+
+
+def json_counts(counts: Dict[str, int]) -> str:
+    import json
+    return json.dumps(counts)
+
+
+def load_snapshot() -> bool:
+    """Load lists saved by save_snapshot(). Returns False when there is no snapshot."""
+    import json
+    try:
+        with np.load(_snapshot_path()) as data:
+            hosts = {key[7:]: data[key] for key in data.files if key.startswith("hosts__")}
+            urls = {key[6:]: data[key] for key in data.files if key.startswith("urls__")}
+            counts = json.loads(str(data["counts"][0]))
+    except (OSError, ValueError, KeyError):
+        return False
+    with _lock:
+        _lists.hosts.update(hosts)
+        _lists.urls.update(urls)
+        _lists.counts.update(counts)
+        _lists.updated_at = time.time()
+    return True
+
+
 def refresh_once() -> None:
     for name, url, kind in FEEDS:
         if "{urlhaus_key}" in url:
@@ -166,13 +213,14 @@ def refresh_once() -> None:
 def _loop() -> None:
     while True:
         refresh_once()
+        save_snapshot()
         time.sleep(_refresh_seconds())
 
 
 def start() -> None:
     """Start the refresh thread once per worker process (threads do not survive a fork)."""
     global _started_pid
-    if not enabled() or _started_pid == os.getpid():
+    if not enabled() or _started_pid == os.getpid() or os.environ.get("THREAT_FEEDS_NO_REFRESH") == "1":
         return
     with _lock:
         if _started_pid == os.getpid():
