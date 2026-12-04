@@ -1,19 +1,30 @@
 # A Multi-Module Phishing Detection System with Live Website Analysis
 
-A Flask application with four separate checks:
+## How to use it
 
-| Module | Route | How it works |
+Sign in and paste a link into the box on the home page. That's it. The **link check** (`/`, `POST /check`):
+
+1. opens the website once, safely (public addresses only, no scripts run, size and time limits), following redirects;
+2. reads who the page says it is: title, site name, logo, tab icon, copyright line, login wording;
+3. **compares that brand with its official website** (`brands.py` lists 50 banks, payment apps, delivery services and big-tech brands, including the big Indian banks and government sites), and **compares the page's logo with the official logo** downloaded from the real site (perceptual hash);
+4. adds address warning signs (look-alike spellings such as `paypa1.com`, brand names on the wrong domain, risky endings such as `.xyz`, free hosting, new domains from WHOIS, hidden redirects, emails in the link, hacked-site folders), page warning signs (password or card forms, where they send data, pressure wording) and the Gradient Boosting model;
+5. gives **one verdict and a 0–100 risk score**: **Looks safe 0–29 · Suspicious 30–59 · Phishing 60–100**, with every reason and its points, and good signs.
+
+The **message check** (`/text-analysis`) is on its own tab: paste an email or SMS to check its wording (credential requests, urgency, threats, prizes, parcel and KYC/PAN/Aadhaar scams, generic greetings, disguised links) with the same score bands. Every link found in the message gets a "Check this link" button.
+
+The original separate tools are kept under **Advanced tools** in the menu:
+
+| Tool | Route | How it works |
 |---|---|---|
-| **Full scan** | `/full-scan` | Runs every module below on a URL, a message and/or a logo in one go. The site is fetched once. The overall result is the most serious module result, with the reasons listed |
-| URL check | `/index` → `/posts` | Gradient Boosting on features from the UCI *Phishing Websites* dataset, measured on the URL, the fetched page and WHOIS |
-| Live website analysis | `/live-analysis` | Fetches one public landing page safely and gives an explainable rule-based score |
-| Text analysis | `/text-analysis` | Explainable rule set for phishing language and threats |
-| Logo check | `/logo-analysis` | Two-class image classifier `model.h5` (65 × 65 RGB) |
+| Combined scan | `/full-scan` | URL, message and/or logo image in one go; the overall result is the most serious module result |
+| URL model only | `/index` → `/posts` | Gradient Boosting on features from the UCI *Phishing Websites* dataset, measured on the URL, the fetched page and WHOIS |
+| Page inspection | `/live-analysis` | Fetches one public landing page safely and gives an explainable rule-based score |
+| Logo image check | `/logo-analysis` | Two-class image classifier `model.h5` (65 × 65 RGB), needs TensorFlow |
 
 Also included:
 
 * **Scan history** (`/history`): every scan from the pages and the API is saved in SQLite (`data/scans.db`). You can filter, search, open a scan, print or save a **report as PDF**, download JSON, or delete. Old scans are removed after `HISTORY_RETENTION_DAYS` (default 90). Uploaded images are never stored.
-* **REST API** (`/api/v1/...`, docs at `/api-docs`): JSON endpoints for the full scan, URL, live, text and logo checks and the history, protected by API keys (`PHISHING_API_KEYS`). The API stays switched off until you set a key.
+* **REST API** (`/api/v1/...`, docs at `/api-docs`): JSON endpoints for the link check (`POST /api/v1/check`), the combined scan, URL, live, text and logo checks and the history, protected by API keys (`PHISHING_API_KEYS`). The API stays switched off until you set a key.
 
 Performance (`/performance`) and Charts (`/chart`) show metrics and class counts **computed from the project's files**; nothing is typed in by hand.
 

@@ -8,7 +8,7 @@ class TextAnalysisTests(unittest.TestCase):
         result = analyze_text('The office will be closed on Friday for maintenance.')
 
         self.assertEqual(result['score'], 0)
-        self.assertEqual(result['label'], 'Low risk')
+        self.assertEqual(result['label'], 'Looks safe')
         self.assertEqual(result['findings'], [])
 
     def test_phishing_signals_are_reported_and_bounded(self):
@@ -18,15 +18,15 @@ class TextAnalysisTests(unittest.TestCase):
         )
 
         self.assertEqual(result['score'], 100)
-        self.assertEqual(result['label'], 'High risk')
+        self.assertEqual(result['label'], 'Likely phishing')
+        self.assertEqual(result['links'], ['http://bit.ly/secure'])
         self.assertEqual(
             {finding['name'] for finding in result['findings']},
             {'credential_request', 'urgency', 'account_threat', 'payment_request', 'suspicious_link'},
         )
 
-    def test_single_detected_signal_is_not_labeled_low_risk(self):
+    def test_single_strong_signal_is_suspicious(self):
         examples = (
-            'Urgent: please review this message.',
             'Your account is blocked.',
             'Please send us your password.',
             'Visit http://bit.ly/account to continue.',
@@ -37,7 +37,7 @@ class TextAnalysisTests(unittest.TestCase):
                 result = analyze_text(message)
 
                 self.assertGreater(result['score'], 0)
-                self.assertEqual(result['label'], 'Elevated risk')
+                self.assertEqual(result['label'], 'Suspicious')
                 self.assertEqual(result['level'], 'elevated')
 
     def test_direct_threat_is_high_risk_while_greeting_stays_low(self):
@@ -57,14 +57,14 @@ class TextAnalysisTests(unittest.TestCase):
         for message in threats:
             with self.subTest(message=message):
                 result = analyze_text(message)
-                self.assertEqual(result['label'], 'High risk')
+                self.assertEqual(result['label'], 'Threatening message')
                 self.assertEqual(result['level'], 'high')
                 self.assertIn('threatening_language', {finding['name'] for finding in result['findings']})
 
         for message in harmless_or_negated:
             with self.subTest(message=message):
                 result = analyze_text(message)
-                self.assertEqual(result['label'], 'Low risk')
+                self.assertEqual(result['label'], 'Looks safe')
                 self.assertEqual(result['findings'], [])
 
 
@@ -78,6 +78,28 @@ class TextAnalysisTests(unittest.TestCase):
         ):
             with self.subTest(message=message):
                 self.assertEqual(analyze_text(message)['level'], 'low')
+
+    def test_urgency_alone_stays_below_suspicious(self):
+        self.assertEqual(analyze_text('Urgent: please review this message.')['level'], 'low')
+
+    def test_indian_kyc_and_delivery_scams(self):
+        kyc = analyze_text('Dear Customer, your SBI account will be blocked today. Update your PAN card now: http://bit.ly/sbi-kyc')
+        self.assertEqual(kyc['level'], 'high')
+        self.assertIn('kyc_lure', {f['name'] for f in kyc['findings']})
+        parcel = analyze_text('Your parcel is on hold due to incomplete address. Pay the redelivery fee at www.indiapost-track.top/pay')
+        self.assertIn('delivery_lure', {f['name'] for f in parcel['findings']})
+        self.assertIn('suspicious_link', {f['name'] for f in parcel['findings']})
+        self.assertEqual(parcel['level'], 'elevated')
+
+    def test_links_to_official_sites_are_not_suspicious(self):
+        result = analyze_text('Read https://www.paypal.com/help or https://github.com/features')
+        self.assertEqual(result['findings'], [])
+        self.assertEqual(result['links'], ['https://www.paypal.com/help', 'https://github.com/features'])
+
+    def test_lookalike_and_brand_links_are_suspicious(self):
+        for message in ('Sign in at https://paypa1.com/login', 'Visit https://amazon-refund.xyz/claim'):
+            with self.subTest(message=message):
+                self.assertIn('suspicious_link', {f['name'] for f in analyze_text(message)['findings']})
 
     def test_combined_phishing_signals_are_high_risk(self):
         result = analyze_text('Your account is blocked. Sign in to restore access.')

@@ -509,9 +509,9 @@ def analyze_live_website(submitted_url: str, page_hook=None) -> Dict[str, object
         add_evidence("The existing logo classifier flagged the extracted site logo.", 20)
 
     score = min(score, 100)
-    if score >= 50:
+    if score >= 60:
         level, label = "high", "Higher phishing risk"
-    elif score >= 25:
+    elif score >= 30:
         level, label = "elevated", "Some phishing warning signs"
     else:
         level, label = "low", "Fewer configured warning signs"

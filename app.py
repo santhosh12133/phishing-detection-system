@@ -1,4 +1,4 @@
-"""Flask application: URL check, live website analysis, text analysis and logo check."""
+"""Flask application: one-step link check, message check, and the advanced URL/live/logo tools."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ load_env_file()
 
 import api  # noqa: E402
 import history  # noqa: E402
+import link_check  # noqa: E402
 import ratelimit  # noqa: E402
 import scanner  # noqa: E402
 import url_model  # noqa: E402
@@ -221,16 +222,41 @@ def _login_destination(target: str) -> str:
         and not any(ord(char) < 33 or ord(char) == 127 for char in target)
     ):
         return target
-    return url_for("index")
+    return url_for("first")
 
 
-@app.route("/")
+def _home(**context):
+    context.setdefault("result", None)
+    context.setdefault("check_error", None)
+    context.setdefault("submitted_url", "")
+    context.setdefault("scan_id", None)
+    if context["result"] is None:
+        context.setdefault("recent", history.search(limit=6)[0])
+    return render_template("first.html", **context)
+
+
 @app.route("/first")
+@app.route("/")
 def first():
     if session.get("authenticated"):
-        recent, _ = history.search(limit=5)
-        return render_template("first.html", recent=recent, stats=history.stats())
+        return _home(submitted_url=request.args.get("url", "")[:2048])
     return render_template("first.html")
+
+
+@app.route("/check", methods=["GET", "POST"])
+def check():
+    """The main feature: paste one link, get one verdict with a score."""
+    if request.method != "POST":
+        return redirect(url_for("first"))
+    _check_rate_limit("analysis")
+    url = request.form.get("url", "").strip()[:2048]
+    try:
+        result = link_check.check_link(url)
+    except link_check.LinkCheckError as error:
+        return _home(check_error=str(error), submitted_url=url), 400
+    scan_id = _save("link", {"url": url}, link_check.to_summary(result), result)
+    logger.info("Link check level=%s score=%s fetched=%s", result["level"], result["score"], result["fetched"])
+    return _home(result=result, submitted_url=url, scan_id=scan_id)
 
 
 @app.route("/favicon.ico")

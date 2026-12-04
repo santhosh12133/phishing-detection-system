@@ -13,7 +13,7 @@
 
 <div class="stack-lg">
     <nav class="tabs" aria-label="Filter by result">
-        {% for key, label, count in (('', 'All', stats.total), ('high', 'High', stats.high), ('elevated', 'Elevated', stats.elevated), ('low', 'Low', stats.low)) %}
+        {% for key, label, count in (('', 'All', stats.total), ('high', 'Phishing', stats.high), ('elevated', 'Suspicious', stats.elevated), ('low', 'Looks safe', stats.low)) %}
             <a class="tab" href="{{ url_for('scan_history', level=key or None, kind=filters.kind or None, q=filters.q or None) }}"{% if filters.level == key %} aria-current="true"{% endif %}>{{ label }} <span class="tab__count">{{ count }}</span></a>
         {% endfor %}
     </nav>
@@ -77,7 +77,7 @@
         {% if filters.kind or filters.level or filters.q %}
             <p>No scans match these filters.</p><p><a href="{{ url_for('scan_history') }}">Reset filters</a></p>
         {% else %}
-            <p>No scans yet.</p><p>Run a <a href="{{ url_for('full_scan') }}">full scan</a> or any check; results are saved here automatically.</p>
+            <p>No scans yet.</p><p><a href="{{ url_for('first') }}">Check a link</a> or a message; results are saved here automatically.</p>
         {% endif %}
     </div>
     {% endif %}

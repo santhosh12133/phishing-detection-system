@@ -50,9 +50,9 @@ class AnalysisRouteTests(unittest.TestCase):
     def test_existing_home_and_url_prediction_pages_remain_available(self):
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
-        self.assertIn(b"Website URL", home.data)
-        self.assertIn(b"Email or message", home.data)
-        self.assertIn(b"Logo image", home.data)
+        self.assertIn(b"Paste a link", home.data)
+        self.assertIn(b"Brand and logo comparison", home.data)
+        self.assertIn(b"Messages too", home.data)
         self.assertEqual(self.client.get("/index").status_code, 302)
         self.sign_in()
         self.assertEqual(self.client.get("/index").status_code, 200)
@@ -65,7 +65,7 @@ class AnalysisRouteTests(unittest.TestCase):
 
         response = self.sign_in()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/index")
+        self.assertEqual(response.headers["Location"], "/")
         self.assertEqual(self.client.get("/text-analysis").status_code, 200)
 
         response = post(self.client, "/logout")
@@ -86,7 +86,7 @@ class AnalysisRouteTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.client = prepare_client(app.app)
                 response = post(self.client, "/login", {"uname": "admin", "pwd": "admin", "next": target})
-                self.assertEqual(response.headers["Location"], "/index")
+                self.assertEqual(response.headers["Location"], "/")
 
     def test_password_hash_login_is_supported(self):
         from werkzeug.security import generate_password_hash
@@ -143,15 +143,16 @@ class AnalysisRouteTests(unittest.TestCase):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 header = response.data.split(b'<header class="guest-bar">', 1)[1].split(b"</header>", 1)[0]
-                self.assertIn(b'class="wordmark" href="/first"', header)
+                self.assertIn(b'class="wordmark" href="/"', header)
                 self.assertEqual(b"Sign in" in header, expect_sign_in)
-                for hidden in (b"Full scan", b"URL check", b"Live website analysis", b"Text analysis", b"Logo", b"Performance", b"Datasets", b"History", b"Upload", b"Log out"):
+                for hidden in (b"Check a message", b"Combined scan", b"URL model", b"Page inspection", b"Logo", b"Performance", b"Datasets", b"History", b"Upload", b"Log out"):
                     self.assertNotIn(hidden, header)
 
     def test_authenticated_navigation_shows_tools_on_every_page(self):
         self.sign_in()
         pages = ("/", "/full-scan", "/index", "/live-analysis", "/text-analysis", "/logo-analysis", "/performance", "/chart", "/upload", "/posts")
-        expected = (b"Full scan", b"URL check", b"Live website analysis", b"Text analysis", b"Logo", b"Performance", b"Datasets", b"API")
+        expected = (b"Check a link", b"Check a message", b"History", b"Combined scan", b"URL model only", b"Page inspection",
+                    b"Logo image check", b"Performance", b"Datasets", b"API")
         for path in pages:
             with self.subTest(path=path):
                 response = self.client.get(path)
@@ -195,23 +196,23 @@ class AnalysisRouteTests(unittest.TestCase):
         self.sign_in()
         result = post(self.client, "/text-analysis", {"message": "Urgent: verify your password or your account will be suspended."})
         self.assertEqual(result.status_code, 200)
-        self.assertIn(b"High risk", result.data)
+        self.assertIn(b"Likely phishing", result.data)
 
     def test_text_analysis_route_surfaces_single_signal_for_review(self):
         self.sign_in()
-        result = post(self.client, "/text-analysis", {"message": "Urgent: please review this message."})
+        result = post(self.client, "/text-analysis", {"message": "Your account is blocked."})
         self.assertEqual(result.status_code, 200)
-        self.assertIn(b"Elevated risk", result.data)
-        self.assertNotIn(b"Low risk", result.data)
+        self.assertIn(b"Suspicious", result.data)
+        self.assertIn(b"Threatens account suspension", result.data)
 
     def test_text_analysis_route_flags_direct_threat_language(self):
         self.sign_in()
         result = post(self.client, "/text-analysis", {"message": "I will kill you for this."})
         self.assertEqual(result.status_code, 200)
-        self.assertIn(b"High risk", result.data)
+        self.assertIn(b"Threatening message", result.data)
         self.assertIn(b"Contains a direct threat of physical harm.", result.data)
-        self.assertIn(b"seek support if you feel unsafe", result.data)
-        self.assertIn(b"rule-based analyzer", result.data)
+        self.assertIn(b"If you feel unsafe", result.data)
+        self.assertIn(b"explainable rules", result.data)
 
     def test_overlong_message_is_rejected(self):
         self.sign_in()

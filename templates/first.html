@@ -1,86 +1,86 @@
 {% extends 'base.html' %}
 {% import '_ui.html' as ui %}
-{% block title %}{{ 'Overview' if session.get('authenticated') else 'Phishing screening' }}{% endblock %}
+{% block title %}{{ 'Check a link' if session.get('authenticated') else 'Phishing screening' }}{% endblock %}
+{% block content_class %}{% if session.get('authenticated') %} app-content--check{% endif %}{% endblock %}
 {% block content %}
 {% if session.get('authenticated') %}
-<header class="page-header">
-    <div class="page-header__text">
-        <h1>Overview</h1>
-        <p>Paste a suspicious link or message to check everything at once.</p>
-    </div>
+<header class="check-hero">
+    <h1>Is this link safe?</h1>
+    <p>Paste any link. We open the website safely, read its name and logo, compare it with the real brand, and give you one clear answer.</p>
 </header>
 
-<div class="columns columns--wide-left">
-    <section class="panel" aria-labelledby="quick-scan-title">
-        <form class="panel__body form" action="{{ url_for('full_scan') }}#result" method="post">
-            {{ ui.csrf() }}
-            <h2 id="quick-scan-title">Quick scan</h2>
-            <div class="field">
-                <label class="field__label" for="quick-url">Website URL</label>
-                <input class="input input--mono" id="quick-url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com">
-            </div>
-            <div class="field">
-                <label class="field__label" for="quick-message">Email or message <span class="optional">(optional)</span></label>
-                <textarea class="textarea" id="quick-message" name="message" rows="3" maxlength="20000"></textarea>
-            </div>
-            <div class="form__actions">{{ ui.submit('Run full scan', 'Scanning…') }}<a class="small" href="{{ url_for('full_scan') }}">Include a logo image</a></div>
-        </form>
-    </section>
+{{ ui.mode_switch('link') }}
 
-    <section class="stack" aria-labelledby="totals-title">
-        <h2 id="totals-title">Saved scans</h2>
-        <dl class="facts">
-            <dt>Total</dt><dd><a href="{{ url_for('scan_history') }}">{{ stats.total }}</a></dd>
-            <dt>High</dt><dd><a href="{{ url_for('scan_history', level='high') }}">{{ stats.high }}</a></dd>
-            <dt>Elevated</dt><dd><a href="{{ url_for('scan_history', level='elevated') }}">{{ stats.elevated }}</a></dd>
-            <dt>Low</dt><dd><a href="{{ url_for('scan_history', level='low') }}">{{ stats.low }}</a></dd>
-        </dl>
-        <p class="small muted">Every check saves its result automatically.</p>
-    </section>
-</div>
+<form class="check-form" action="{{ url_for('check') }}#result" method="post" novalidate>
+    {{ ui.csrf() }}
+    <label class="visually-hidden" for="url">Link to check</label>
+    <div class="check-form__row">
+        <span class="check-form__icon" aria-hidden="true">{{ ui.icon('link', 18) }}</span>
+        <input class="check-form__input" id="url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" required placeholder="Paste a link, e.g. https://example.com/login" value="{{ submitted_url }}" aria-describedby="url-hint{% if check_error %} url-error{% endif %}"{% if check_error %} aria-invalid="true"{% endif %}{% if not result %} autofocus{% endif %}>
+        {{ ui.submit('Check link', 'Checking…') }}
+    </div>
+    {% if check_error %}<p class="check-form__error" id="url-error" role="alert">{{ ui.icon('alert', 16) }} {{ check_error }}</p>{% endif %}
+    <p class="check-form__hint" id="url-hint">Takes up to 30 seconds. The page is read without running its scripts, and nothing you paste is shared.</p>
+</form>
 
+{% if result %}
+<section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
+    {{ ui.link_result(result) }}
+    {{ ui.saved_scan(scan_id) }}
+    <p class="caveat">A screening result is a strong hint, not a guarantee. When in doubt, type the company's address yourself instead of using the link.</p>
+</section>
+{% else %}
+<section class="how" aria-labelledby="how-title">
+    <h2 class="visually-hidden" id="how-title">What the check looks at</h2>
+    <ol class="how__steps">
+        <li><strong>The address</strong><span>Look-alike names, brand names in the wrong place, risky endings, new domains.</span></li>
+        <li><strong>The page</strong><span>Password and card forms, where they send data, and pressure wording.</span></li>
+        <li><strong>Brand and logo</strong><span>Who the page claims to be, compared with that brand's real website and logo.</span></li>
+    </ol>
+</section>
+
+{% if recent %}
 <section class="section stack" aria-labelledby="recent-title">
     <div class="flex-between">
-        <h2 id="recent-title">Recent scans</h2>
-        {% if recent %}<a class="small" href="{{ url_for('scan_history') }}">All history</a>{% endif %}
+        <h2 id="recent-title">Recent checks</h2>
+        <a class="small" href="{{ url_for('scan_history') }}">All history</a>
     </div>
-    {% if recent %}
     <div class="table-wrap">
         <table class="table table--stack table--list">
-            <thead><tr><th scope="col">When</th><th scope="col">Type</th><th scope="col" class="cell-fill">Checked</th><th scope="col">Result</th></tr></thead>
+            <thead><tr><th scope="col" class="cell-fill">Checked</th><th scope="col">Type</th><th scope="col">When</th><th scope="col">Result</th></tr></thead>
             <tbody>
             {% for item in recent %}
                 <tr>
-                    <td class="nowrap">{{ ui.local_time(item.created_at) }}</td>
-                    <td class="nowrap">{{ item.kind_label }}</td>
                     <th scope="row" class="cell-fill"><a class="row-link truncate" href="{{ url_for('history_detail', scan_id=item.id) }}" title="{{ item.target }}">{{ item.target }}</a></th>
+                    <td class="nowrap">{{ item.kind_label }}</td>
+                    <td class="nowrap">{{ ui.local_time(item.created_at) }}</td>
                     <td>{{ ui.level_badge(item.level) }}</td>
                 </tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
-    {% else %}
-    <div class="empty"><p>No scans yet.</p><p>Results from every check appear here.</p></div>
-    {% endif %}
 </section>
+{% endif %}
+{% endif %}
 
 {% else %}
 <div class="landing">
     <div>
-        <h1>Check links, messages and logos for phishing before you act on them.</h1>
-        <p class="landing__lead">Paste a suspicious address or message and get one explained result from four independent checks.</p>
+        <h1>Paste a link. Find out if it's safe or phishing.</h1>
+        <p class="landing__lead">One box, one answer. We open the website safely, compare its name and logo with the real brand, and give you a risk score from 0 to 100 with the reasons in plain words.</p>
         <div class="landing__actions">
-            <a class="button button--primary" href="{{ url_for('login', next=url_for('full_scan')) }}">Sign in to start</a>
+            <a class="button button--primary" href="{{ url_for('login', next=url_for('first')) }}">Sign in to start</a>
         </div>
     </div>
     <section aria-labelledby="checks-title">
         <h2 class="visually-hidden" id="checks-title">What is checked</h2>
         <ul class="checklist">
-            <li><strong>Website URL</strong><span>Gradient Boosting model on 21 URL and page features, plus brand-impersonation and form checks.</span></li>
-            <li><strong>Live website</strong><span>Fetches only the public landing page, without running its scripts, and lists every warning sign.</span></li>
-            <li><strong>Email or message</strong><span>Explainable rules for credential requests, urgency, threats and risky links.</span></li>
-            <li><strong>Logo image</strong><span>Image classifier that flags possibly impersonated brand logos.</span></li>
+            <li><strong>Brand and logo comparison</strong><span>Works out which company the page pretends to be and checks it against that company's real website and logo.</span></li>
+            <li><strong>Address warning signs</strong><span>Look-alike spellings, brand names on the wrong domain, new or throwaway domains, hidden redirects.</span></li>
+            <li><strong>Page warning signs</strong><span>Password and card forms, where they send your data, and pressure wording.</span></li>
+            <li><strong>Machine-learning model</strong><span>Gradient Boosting model trained on the UCI phishing dataset, added to the score.</span></li>
+            <li><strong>Messages too</strong><span>Paste an email or SMS on its own tab to check its wording and every link in it.</span></li>
         </ul>
     </section>
 </div>

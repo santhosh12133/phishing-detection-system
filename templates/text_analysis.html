@@ -1,60 +1,82 @@
 {% extends 'base.html' %}
 {% import '_ui.html' as ui %}
-{% block title %}Text analysis{% endblock %}
-{% block content_class %} app-content--narrow{% endblock %}
+{% block title %}Check a message{% endblock %}
+{% block content_class %} app-content--check{% endblock %}
 {% block content %}
-<header class="page-header">
-    <div class="page-header__text">
-        <h1>Text analysis</h1>
-        <p>Screen an email or message for credential requests, pressure tactics, threats and risky links. Every matched rule is listed with its points.</p>
-    </div>
+<header class="check-hero">
+    <h1>Is this message a scam?</h1>
+    <p>Paste an email, SMS or WhatsApp message. We look for the tricks scammers use and pick out every link so you can check it too.</p>
 </header>
 
-<section class="panel">
-    <form class="panel__body form" action="{{ url_for('text_analysis') }}#result" method="post" novalidate>
-        {{ ui.csrf() }}
-        {% if text_error %}{{ ui.notice('error', text_error) }}{% endif %}
-        <div class="field">
-            <label class="field__label" for="message">Email or message</label>
-            <textarea class="textarea" id="message" name="message" rows="8" maxlength="20000" required aria-describedby="message-hint"{% if text_error %} aria-invalid="true"{% endif %}>{{ text_value }}</textarea>
-            <p class="field__hint" id="message-hint">Up to 20,000 characters. Score bands: Low under 25, Elevated 25–49, High 50 or more.</p>
-        </div>
-        <div class="form__actions">{{ ui.submit('Analyze text', 'Analyzing…') }}</div>
-    </form>
-</section>
+{{ ui.mode_switch('message') }}
+
+<form class="check-form" action="{{ url_for('text_analysis') }}#result" method="post" novalidate>
+    {{ ui.csrf() }}
+    <label class="visually-hidden" for="message">Message to check</label>
+    <textarea class="check-form__textarea" id="message" name="message" rows="7" maxlength="20000" required placeholder="Paste the whole message here" aria-describedby="message-hint{% if text_error %} message-error{% endif %}"{% if text_error %} aria-invalid="true"{% endif %}{% if not text_result %} autofocus{% endif %}>{{ text_value }}</textarea>
+    {% if text_error %}<p class="check-form__error" id="message-error" role="alert">{{ ui.icon('alert', 16) }} {{ text_error }}</p>{% endif %}
+    <div class="check-form__actions">
+        {{ ui.submit('Check message', 'Checking…') }}
+        <p class="check-form__hint" id="message-hint">Up to 20,000 characters.</p>
+    </div>
+</form>
 
 {% if text_result %}
-<section class="section stack-lg" id="result" tabindex="-1" aria-label="Result">
-    <div class="stack">
-        <div class="verdict verdict--{{ text_result.level }}" role="status">
-            <div class="flex-between">
-                <p class="verdict__label">{{ text_result.label }}</p>
-                <p class="verdict__score"><strong>{{ text_result.score }}</strong> of 100 rule points</p>
-            </div>
-            <div class="meter meter--{{ text_result.level }}" role="img" aria-label="Score {{ text_result.score }} of 100"><span style="width: {{ text_result.score }}%"></span></div>
-            <p class="verdict__meta">
-                {% if text_result.findings|selectattr('name', 'equalto', 'threatening_language')|list %}
-                    Direct threat language was detected. Take it seriously and seek support if you feel unsafe.
-                {% elif text_result.level == 'high' %}
-                    Several warning signs matched. Do not follow links or share information until the sender is verified.
-                {% elif text_result.level == 'elevated' %}
-                    A warning sign matched. Verify the sender and any link through a channel you already trust.
-                {% else %}
-                    No strong warning signs matched. That does not establish that the message is safe.
-                {% endif %}
-            </p>
-        </div>
-        {{ ui.saved_scan(scan_id) }}
-    </div>
-    <div class="block">
-        <div class="block__title"><h2>Detected signals</h2><p>{{ text_result.findings|length }} matched</p></div>
+{% set threatening = text_result.findings|selectattr('name', 'equalto', 'threatening_language')|list %}
+<section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
+    {% if threatening %}
+        {% set headline = 'This message contains a direct threat of harm.' %}
+        {% set advice = 'Take it seriously. If you feel unsafe, contact local emergency services or someone you trust.' %}
+    {% elif text_result.level == 'high' %}
+        {% set headline = 'This message uses several common scam tricks.' %}
+        {% set advice = "Don't click its links, reply, or share codes or passwords. Contact the company through its official app or website." %}
+    {% elif text_result.level == 'elevated' %}
+        {% set headline = 'This message has warning signs.' %}
+        {% set advice = 'Check with the sender through a channel you already trust before you act on it.' %}
+    {% else %}
+        {% set headline = 'We found no common scam tricks in this message.' %}
+        {% set advice = 'Still check any link before you sign in, and never share one-time codes.' %}
+    {% endif %}
+    {{ ui.score_card(text_result.level, text_result.score, text_result.label, headline, advice) }}
+
+    <section class="block" aria-labelledby="why-title">
+        <div class="block__title"><h2 id="why-title">{{ 'Why we flagged it' if text_result.findings else 'What we checked' }}</h2>{% if text_result.findings %}<p>{{ text_result.findings|length }} warning sign{{ '' if text_result.findings|length == 1 else 's' }}</p>{% endif %}</div>
         {% if text_result.findings %}
-        <ul class="findings">{% for finding in text_result.findings %}<li><span>{{ finding.description }}</span><span class="points">+{{ finding.weight }}</span></li>{% endfor %}</ul>
+        <ul class="reasons">
+            {% for finding in text_result.findings %}
+            {% set danger = finding.weight >= 30 %}
+            <li class="reason reason--{{ 'danger' if danger else 'warning' }}">
+                <span class="reason__icon">{{ ui.icon('alert' if danger else 'info', 16) }}</span>
+                <span class="reason__text">{{ finding.description }}</span>
+                <span class="reason__points">+{{ finding.weight }}</span>
+            </li>
+            {% endfor %}
+        </ul>
         {% else %}
-        <p class="muted">None of the configured signals matched.</p>
+        <p class="muted">No credential requests, pressure, threats, prize or delivery lures, KYC scams or disguised links.</p>
         {% endif %}
-    </div>
-    <p class="caveat">This result comes from the rule-based analyzer, not a trained language model. Labels reflect configured patterns, not a judgement of intent.</p>
+    </section>
+
+    {% if text_result.links %}
+    <section class="block" aria-labelledby="links-title">
+        <div class="block__title"><h2 id="links-title">Links in this message</h2><p>Check where each one really goes</p></div>
+        <ul class="link-list">
+            {% for link in text_result.links %}
+            <li>
+                <span class="url">{{ link }}</span>
+                <form action="{{ url_for('check') }}#result" method="post">
+                    {{ ui.csrf() }}
+                    <input type="hidden" name="url" value="{{ link }}">
+                    {{ ui.submit('Check this link', 'Checking…', 'secondary button--small') }}
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {{ ui.saved_scan(scan_id) }}
+    <p class="caveat">The message check uses explainable rules, not a judgement of the sender's intent. Score bands: Looks safe 0–29, Suspicious 30–59, Likely phishing 60–100.</p>
 </section>
 {% endif %}
 {% endblock %}

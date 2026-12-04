@@ -31,8 +31,15 @@
         <div class="block__title"><h2 id="endpoints-title">Endpoints</h2><p>Base URL <span class="mono">{{ base_url }}/api/v1</span></p></div>
         <div>
             <div class="endpoint">
+                <p><span class="method">POST</span><span class="endpoint__path">/api/v1/check</span></p>
+                <p class="muted">The main link check, the same as the home page: brand and logo comparison, warning signs and one risk score. Returns <code>verdict</code> (Looks safe, Suspicious, Phishing), <code>score</code> (0–100), <code>headline</code>, <code>advice</code>, <code>reasons</code> and <code>good_signs</code>.</p>
+<pre class="code-block">curl -X POST {{ base_url }}/api/v1/check \
+  -H "X-API-Key: YOUR-KEY" -H "Content-Type: application/json" \
+  -d '{"url": "https://paypal-secure-login.xyz/signin"}'</pre>
+            </div>
+            <div class="endpoint">
                 <p><span class="method">POST</span><span class="endpoint__path">/api/v1/scan</span></p>
-                <p class="muted">Full scan. Any combination of <code>url</code>, <code>message</code> and an <code>image</code> file (multipart when an image is included).</p>
+                <p class="muted">Combined scan. Any combination of <code>url</code>, <code>message</code> and an <code>image</code> file (multipart when an image is included).</p>
 <pre class="code-block">curl -X POST {{ base_url }}/api/v1/scan \
   -H "X-API-Key: YOUR-KEY" -H "Content-Type: application/json" \
   -d '{"url": "http://paypal.com.verify-login.xyz/signin", "message": "Urgent: verify your password"}'</pre>
@@ -45,7 +52,7 @@
                 <p class="muted">Logo check. Multipart form with the file in field <code>image</code>. Returns 503 when TensorFlow is not installed.</p>
 <pre class="code-block">curl -X POST {{ base_url }}/api/v1/logo -H "X-API-Key: YOUR-KEY" -F "image=@logo.png"</pre>
             </div>
-            <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/scans</span></p><p class="muted">Saved scans. Query: <code>kind</code> (full, url, live, text, logo), <code>level</code> (high, elevated, low), <code>q</code>, <code>limit</code> (≤ 200), <code>offset</code>.</p></div>
+            <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/scans</span></p><p class="muted">Saved scans. Query: <code>kind</code> (link, full, url, live, text, logo), <code>level</code> (high = phishing, elevated = suspicious, low = looks safe), <code>q</code>, <code>limit</code> (≤ 200), <code>offset</code>.</p></div>
             <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/scans/&lt;id&gt;</span> <span class="method">DELETE</span></p><p class="muted">Read or delete one saved scan.</p></div>
             <div class="endpoint"><p><span class="method">GET</span><span class="endpoint__path">/api/v1/health</span></p><p class="muted">No key required. Returns <code>{"status": "ok", "api_enabled": true}</code>.</p></div>
         </div>

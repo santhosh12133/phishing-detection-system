@@ -29,16 +29,16 @@
         <nav class="sidebar__nav" id="primary-nav" aria-label="Main">
             <div class="nav-groups">
                 <div class="nav-group">
-                    {{ nav_item('first', 'Overview') }}
+                    {{ nav_item('first', 'Check a link', ('check',)) }}
+                    {{ nav_item('text_analysis', 'Check a message') }}
                     {{ nav_item('scan_history', 'History', ('history_detail',)) }}
                 </div>
                 <div class="nav-group">
-                    <p class="nav-group__title">Scan</p>
-                    {{ nav_item('full_scan', 'Full scan') }}
-                    {{ nav_item('index', 'URL check', ('posts',)) }}
-                    {{ nav_item('live_website_analysis', 'Live website analysis') }}
-                    {{ nav_item('text_analysis', 'Text analysis') }}
-                    {{ nav_item('logo_analysis', 'Logo check') }}
+                    <p class="nav-group__title">Advanced tools</p>
+                    {{ nav_item('full_scan', 'Combined scan') }}
+                    {{ nav_item('index', 'URL model only', ('posts',)) }}
+                    {{ nav_item('live_website_analysis', 'Page inspection') }}
+                    {{ nav_item('logo_analysis', 'Logo image check') }}
                 </div>
                 <div class="nav-group">
                     <p class="nav-group__title">Reference</p>

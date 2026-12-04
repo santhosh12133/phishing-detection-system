@@ -35,8 +35,13 @@
 
         <section>
             <h2>Overall result</h2>
-            <p class="overall overall--{{ scan.summary.overall_level or 'none' }}">{{ scan.summary.overall_label }}</p>
+            <p class="overall overall--{{ scan.summary.overall_level or 'none' }}">{{ scan.summary.overall_label }}{% if scan.summary.score is defined %} · risk score {{ scan.summary.score }} of 100{% endif %}</p>
+            {% if scan.summary.score is defined %}
+            <p>{{ scan.details.headline }} {{ scan.details.advice }}</p>
+            <p>Score bands: Looks safe 0–29, Suspicious 30–59, Phishing 60–100.</p>
+            {% else %}
             <p>The most serious of {{ scan.summary.counts.high + scan.summary.counts.elevated + scan.summary.counts.low }} module results: {{ scan.summary.counts.high }} high, {{ scan.summary.counts.elevated }} elevated, {{ scan.summary.counts.low }} low.</p>
+            {% endif %}
         </section>
 
         <section>
@@ -47,7 +52,7 @@
                 {% for module in scan.summary.modules %}
                     <tr>
                         <td>{{ module.title }}</td>
-                        <td class="level level--{{ module.level or 'none' }}">{{ module.level|capitalize if module.status == 'done' else 'Not available' }}</td>
+                        <td class="level level--{{ module.level or 'none' }}">{{ {'high': 'Phishing', 'elevated': 'Suspicious', 'low': 'Looks safe'}.get(module.level, 'Not available') if module.status == 'done' else 'Not available' }}</td>
                         <td><strong>{{ module.headline }}</strong>{% if module.details %}<ul>{% for detail in module.details %}<li>{{ detail }}</li>{% endfor %}</ul>{% endif %}</td>
                     </tr>
                 {% endfor %}

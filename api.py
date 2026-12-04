@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Tuple
 from flask import Blueprint, abort, current_app, g, jsonify, request
 
 import history
+import link_check
 import scanner
 from ratelimit import rate_limiter
 from feature import FeatureExtraction, URLFeatureError
@@ -115,10 +116,13 @@ def _image_from_request():
 
 
 def _strip_images(value):
+    """Drop embedded images (data: URIs) so API answers stay small."""
     if isinstance(value, dict):
         return {key: _strip_images(item) for key, item in value.items() if key != "image_data_uri"}
     if isinstance(value, list):
         return [_strip_images(item) for item in value]
+    if isinstance(value, str) and value.startswith("data:image/"):
+        return None
     return value
 
 
@@ -143,6 +147,34 @@ def _respond(scan_id: Optional[str], kind: str, summary: Dict, result: Dict, sta
 @bp.get("/health")
 def health():
     return jsonify({"status": "ok", "api_enabled": api_enabled(), "version": "1"})
+
+
+@bp.post("/check")
+def check_link():
+    """One-step link check: brand and logo comparison, warning signs and a 0-100 risk score."""
+    url = _string_field(_payload(), "url", 2048)
+    if not url:
+        abort(400, description="Send 'url'.")
+    try:
+        result = link_check.check_link(url)
+    except link_check.LinkCheckError as error:
+        abort(400, description=str(error))
+    summary = link_check.to_summary(result)
+    scan_id = _save("link", {"url": url}, summary, result)
+    body = {
+        "scan_id": scan_id,
+        "kind": "link",
+        "verdict": result["label"],
+        "level": result["level"],
+        "score": result["score"],
+        "headline": result["headline"],
+        "advice": result["advice"],
+        "reasons": [{"text": item["text"], "severity": item["severity"], "points": item["points"]}
+                    for item in result["signals"]],
+        "good_signs": result["good_signs"],
+        "result": _strip_images(result),
+    }
+    return jsonify(body), 200
 
 
 @bp.post("/scan")

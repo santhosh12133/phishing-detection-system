@@ -24,9 +24,13 @@
             </dl>
     </section>
 
-    <section class="block stack" aria-labelledby="record-result-title">
+    <section class="block {{ 'stack-lg' if scan.kind == 'link' else 'stack' }}" aria-labelledby="record-result-title">
         <div class="block__title"><h2 id="record-result-title">Result</h2></div>
+        {% if scan.kind == 'link' and scan.details.get('score') is not none %}
+        {{ ui.link_result(scan.details, stored=True) }}
+        {% else %}
         {{ ui.scan_summary(scan.summary) }}
+        {% endif %}
     </section>
 
     <details class="confirm">

@@ -26,10 +26,11 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 KINDS = {
-    "full": "Full scan",
+    "link": "Link check",
+    "full": "Combined scan",
     "url": "URL check",
     "live": "Live website analysis",
-    "text": "Text analysis",
+    "text": "Message check",
     "logo": "Logo check",
 }
 _MAX_MESSAGE_CHARS = 2000
@@ -103,6 +104,8 @@ def _sanitize(value):
         return cleaned
     if isinstance(value, (list, tuple)):
         return [_sanitize(item) for item in value]
+    if isinstance(value, str) and value.startswith("data:image/"):
+        return None  # logos are shown on the result page but never stored
     return value
 
 

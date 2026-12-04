@@ -7,12 +7,18 @@
 {%- elif name == 'alert' -%}<path d="M12 4l9 16H3l9-16z"/><path d="M12 10v4M12 17h.01"/>
 {%- elif name == 'info' -%}<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>
 {%- elif name == 'check' -%}<path d="M5 12l5 5 9-10"/>
+{%- elif name == 'shield' -%}<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/>
+{%- elif name == 'shield-check' -%}<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>
+{%- elif name == 'shield-alert' -%}<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M12 8v5M12 16h.01"/>
+{%- elif name == 'link' -%}<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>
+{%- elif name == 'message' -%}<path d="M4 5h16v11H8l-4 4V5z"/>
+{%- elif name == 'globe' -%}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>
 {%- endif -%}
 </svg>
 {%- endmacro %}
 
 {% macro level_badge(level, text=None) -%}
-<span class="level level--{{ level or 'none' }}">{{ text or {'high': 'High', 'elevated': 'Elevated', 'low': 'Low'}.get(level, 'Not available') }}</span>
+<span class="level level--{{ level or 'none' }}">{{ text or {'high': 'Phishing', 'elevated': 'Suspicious', 'low': 'Looks safe'}.get(level, 'Not available') }}</span>
 {%- endmacro %}
 
 {% macro notice(kind, text=None) -%}
@@ -69,4 +75,139 @@
 
 {% macro local_time(iso) -%}
 <time datetime="{{ iso }}" data-local-time>{{ iso.replace('T', ' ')[:16] }} UTC</time>
+{%- endmacro %}
+
+
+{% macro mode_switch(active) -%}
+<nav class="mode-switch" aria-label="What to check">
+    <a class="mode-switch__item" href="{{ url_for('first') }}"{% if active == 'link' %} aria-current="page"{% endif %}>{{ icon('link', 16) }}Check a link</a>
+    <a class="mode-switch__item" href="{{ url_for('text_analysis') }}"{% if active == 'message' %} aria-current="page"{% endif %}>{{ icon('message', 16) }}Check a message</a>
+</nav>
+{%- endmacro %}
+
+{% macro score_card(level, score, label, headline, advice) -%}
+<div class="score-card score-card--{{ level }}" role="status">
+    <div class="score-card__main">
+        <div class="score-dial" aria-hidden="true"><span class="score-dial__value">{{ score }}</span><span class="score-dial__max">/100</span></div>
+        <div class="score-card__text">
+            <p class="score-card__label">{{ icon({'high': 'shield-alert', 'elevated': 'alert', 'low': 'shield-check'}[level], 22) }}<span>{{ label }}</span><span class="visually-hidden">, risk score {{ score }} out of 100</span></p>
+            <p class="score-card__headline">{{ headline }}</p>
+            {% if advice %}<p class="score-card__advice">{{ advice }}</p>{% endif %}
+        </div>
+    </div>
+    <div class="scale" aria-hidden="true">
+        <div class="scale__track"><span class="scale__marker" style="left: {{ [[score, 1]|max, 99]|min }}%"></span></div>
+        <div class="scale__labels"><span>Looks safe <small>0–29</small></span><span>Suspicious <small>30–59</small></span><span>Phishing <small>60–100</small></span></div>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro reason_list(signals) -%}
+<ul class="reasons">
+    {% for item in signals %}
+    <li class="reason reason--{{ item.severity }}">
+        <span class="reason__icon">{{ icon('alert' if item.severity == 'danger' else 'info', 16) }}</span>
+        <span class="reason__text"><span class="visually-hidden">{{ 'Danger: ' if item.severity == 'danger' else 'Warning: ' }}</span>{{ item.text }}</span>
+        <span class="reason__points" title="Adds {{ item.points }} points to the risk score">+{{ item.points }}</span>
+    </li>
+    {% endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro good_list(items) -%}
+<ul class="reasons">
+    {% for text in items %}
+    <li class="reason reason--good"><span class="reason__icon">{{ icon('check', 16) }}</span><span class="reason__text">{{ text }}</span></li>
+    {% endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro site_logo(src, name, alt) -%}
+<div class="site-logo">{% if src %}<img src="{{ src }}" alt="{{ alt }}">{% else %}<span class="site-logo__letter" aria-hidden="true">{{ (name or '?')[:1]|upper }}</span><span class="visually-hidden">No logo found</span>{% endif %}</div>
+{%- endmacro %}
+
+{% macro link_result(r, stored=False) -%}
+{{ score_card(r.level, r.score, r.label, r.headline, r.advice) }}
+
+<section class="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title" class="compare__title">Website vs. the real brand</h2>
+    <div class="compare__grid">
+        <div class="compare__side">
+            <p class="compare__eyebrow">This link opens</p>
+            <div class="compare__identity">
+                {{ site_logo(r.site.logo, r.domain, 'Logo taken from ' ~ r.domain) }}
+                <div class="compare__names">
+                    <p class="compare__domain">{{ r.domain }}</p>
+                    <p class="compare__title-text">{{ r.site.title or ('Page could not be opened' if not r.fetched else 'No page title') }}</p>
+                </div>
+            </div>
+            <dl class="mini-facts">
+                <dt>Secure connection</dt><dd>{% if not r.fetched %}<span class="muted">Not checked</span>{% elif r.site.uses_https %}{{ icon('check', 14) }} Yes (HTTPS){% else %}<span class="text-high">No</span>{% endif %}</dd>
+                {% if r.site.domain_age_days is not none %}<dt>Website age</dt><dd>{% if r.site.domain_age_days >= 365 %}{{ r.site.domain_age_days // 365 }} year{{ '' if r.site.domain_age_days // 365 == 1 else 's' }}{% else %}<span class="{{ 'text-high' if r.site.domain_age_days < 30 else 'text-elevated' }}">{{ r.site.domain_age_days }} days</span>{% endif %}</dd>{% endif %}
+                {% if r.fetched %}<dt>Asks for a password</dt><dd>{{ 'Yes' if r.site.has_password_form else 'No' }}</dd>{% endif %}
+                {% if r.site.redirected %}<dt>Started at</dt><dd class="url">{{ r.url }}</dd>{% endif %}
+            </dl>
+            {% if stored and not r.site.logo %}<p class="small muted">Logo images are not kept in history.</p>{% endif %}
+        </div>
+
+        <div class="compare__side compare__side--brand">
+            {% if r.brand %}
+                {% set compare = r.logo_compare or {} %}
+                <p class="compare__eyebrow">{% if r.brand.official %}Real {{ r.brand.name }}{% elif r.brand.source == 'page' %}Pretends to be · real {{ r.brand.name }}{% else %}Imitates · real {{ r.brand.name }}{% endif %}</p>
+                <div class="compare__identity">
+                    {{ site_logo(compare.official_logo if not r.brand.official else r.site.logo, r.brand.name, 'Official ' ~ r.brand.name ~ ' logo') }}
+                    <div class="compare__names">
+                        <p class="compare__domain">{{ r.brand.main_domain }}</p>
+                        <p class="compare__title-text">{{ r.brand.name }}'s official website</p>
+                    </div>
+                </div>
+                {% if r.brand.official %}
+                    <p class="match match--good">{{ icon('shield-check', 16) }} Same website. This is the real {{ r.brand.name }}.</p>
+                {% else %}
+                    <p class="match match--bad">{{ icon('shield-alert', 16) }} Different website: {{ r.domain }} is not {{ r.brand.main_domain }}.</p>
+                    {% if compare.similarity is not none %}
+                    <p class="match {{ 'match--bad' if compare.match else 'match--neutral' }}">{{ icon('alert' if compare.match else 'info', 16) }} {% if compare.match %}Logo copied from {{ r.brand.name }} ({{ compare.similarity }}% match).{% else %}Logo differs from {{ r.brand.name }}'s ({{ compare.similarity }}% similar).{% endif %}</p>
+                    {% elif compare.note %}<p class="match match--neutral">{{ icon('info', 16) }} {{ compare.note }}</p>{% endif %}
+                    {% if r.brand.evidence %}<p class="small muted">Where the page shows {{ r.brand.name }}: {{ r.brand.evidence|join(', ') }}.</p>
+                    {% elif r.brand.source == 'address' %}<p class="small muted">{{ r.brand.name }}'s name appears in the link itself.</p>{% endif %}
+                {% endif %}
+            {% else %}
+                <p class="compare__eyebrow">Brand check</p>
+                <div class="compare__empty">
+                    {{ icon('globe', 22) }}
+                    {% if r.fetched %}<p>This page doesn't present itself as a bank, payment app, delivery service or big-tech brand we know, so there was no real website to compare it with.</p>
+                    {% else %}<p>The page couldn't be opened, so only the link was compared with the brands we know. It doesn't use or imitate any of their names.</p>{% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="block" aria-labelledby="why-title">
+    <div class="block__title"><h2 id="why-title">{{ 'Why we flagged it' if r.signals else 'What we checked' }}</h2>{% if r.signals %}<p>{{ r.signals|length }} warning sign{{ '' if r.signals|length == 1 else 's' }}</p>{% endif %}</div>
+    {% if r.signals %}{{ reason_list(r.signals) }}{% else %}<p class="muted">No warning signs in the address, the page, its brand or its logo.</p>{% endif %}
+</section>
+
+{% if r.good_signs %}
+<section class="block" aria-labelledby="good-title">
+    <div class="block__title"><h2 id="good-title">Good signs</h2></div>
+    {{ good_list(r.good_signs) }}
+</section>
+{% endif %}
+
+<details class="disclosure">
+    <summary>Technical details</summary>
+    <div class="disclosure__body">
+        <dl class="facts">
+            <dt>Link checked</dt><dd class="url">{{ r.url }}</dd>
+            {% if r.final_url != r.url %}<dt>Final address</dt><dd class="url">{{ r.final_url }}</dd>{% endif %}
+            {% if r.http_status %}<dt>HTTP status</dt><dd>{{ r.http_status }}</dd>{% endif %}
+            {% if r.fetch_error %}<dt>Page</dt><dd>Not opened: {{ r.fetch_error }}</dd>{% endif %}
+            {% if r.site.site_name %}<dt>Site name</dt><dd>{{ r.site.site_name }}</dd>{% endif %}
+            {% if r.site.registered %}<dt>Registered</dt><dd>{{ r.site.registered }}</dd>{% endif %}
+            {% if r.model %}<dt>ML model estimate</dt><dd>{{ '%.0f'|format(r.model.probability * 100) }}% phishing <span class="muted small">(Gradient Boosting; {{ r.model.profile }})</span></dd>{% endif %}
+            <dt>Score bands</dt><dd>Looks safe 0–29 · Suspicious 30–59 · Phishing 60–100</dd>
+        </dl>
+    </div>
+</details>
 {%- endmacro %}

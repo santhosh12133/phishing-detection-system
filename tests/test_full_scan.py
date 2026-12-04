@@ -29,7 +29,7 @@ class FullScanTests(unittest.TestCase):
         page = self.client.get("/full-scan")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Run full scan", page.data)
-        self.assertIn(b"Full scan", page.data.split(b"<nav", 1)[1].split(b"</nav>", 1)[0])
+        self.assertIn(b"Combined scan", page.data.split(b"<nav", 1)[1].split(b"</nav>", 1)[0])
 
     def test_requires_some_input(self):
         result = post(self.client, "/full-scan", {"url": "", "message": ""})
