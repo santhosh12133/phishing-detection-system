@@ -42,6 +42,12 @@ class QRTests(unittest.TestCase):
         self.assertEqual(qr_check.decode(fixture("qr_photo.jpg")), ["https://paypal-secure-login.xyz/signin"])
         self.assertEqual(qr_check.classify(qr_check.decode(fixture("qr_wifi.png"))[0])["kind"], "wifi")
 
+    def test_dark_mode_transparent_and_multiple_codes(self):
+        link = "https://paypal-secure-login.xyz/signin"
+        self.assertEqual(qr_check.decode(fixture("qr_dark.png")), [link])
+        self.assertEqual(qr_check.decode(fixture("qr_transparent.png")), [link])
+        self.assertEqual(qr_check.decode(fixture("qr_two.png")), [link, "upi://pay?pa=shop@okaxis&pn=Shop"])
+
     def test_upi_payment_codes_are_explained(self):
         scam = qr_check.classify(qr_check.decode(fixture("qr_upi_scam.png"))[0])
         self.assertEqual(scam["kind"], "upi")

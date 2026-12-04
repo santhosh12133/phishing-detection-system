@@ -38,7 +38,13 @@ def _load(data: bytes) -> np.ndarray:
         with Image.open(io.BytesIO(data)) as image:
             if image.size[0] * image.size[1] > MAX_PIXELS:
                 raise QRCheckError("The image dimensions are too large.")
-            image = ImageOps.exif_transpose(image).convert("RGB")
+            image = ImageOps.exif_transpose(image)
+            if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+                # Transparent pixels are often stored as black: put the code on white first.
+                rgba = image.convert("RGBA")
+                background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                image = Image.alpha_composite(background, rgba)
+            image = image.convert("RGB")
             return np.asarray(image)[:, :, ::-1].copy()  # RGB -> BGR for OpenCV
     except QRCheckError:
         raise
@@ -55,20 +61,30 @@ def decode(data: bytes) -> List[str]:
     found: List[str] = []
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     height, width = gray.shape[:2]
-    attempts = [gray]
-    if max(height, width) < 600:  # small screenshots decode better when enlarged
-        attempts.append(cv2.resize(gray, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
-    if max(height, width) > 2000:
+    if max(height, width) > 1600:
+        # Phone photos are 3000-4000 px: a 1,600 px copy decodes just as well and about 6x faster.
         scale = 1600 / max(height, width)
-        attempts.append(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
-    attempts.append(cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1])
+        working = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    else:
+        working = gray
+    attempts = [working]
+    if max(working.shape[:2]) < 600:  # small screenshots decode better when enlarged
+        attempts.append(cv2.resize(working, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
+    attempts.append(cv2.threshold(working, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1])
+    attempts.append(255 - working)  # dark-mode codes: light squares on a dark background
+    if working is not gray:
+        attempts.append(gray)  # last resort: tiny codes in a big photo need the full resolution
     for attempt in attempts:
         try:
-            ok, texts, _points, _codes = detector.detectAndDecodeMulti(attempt)
+            ok, texts, points, _codes = detector.detectAndDecodeMulti(attempt)
         except cv2.error:
-            ok, texts = False, ()
+            ok, texts, points = False, (), None
         if ok:
-            found.extend(text for text in texts if text and text not in found)
+            # Reading order: top to bottom, then left to right.
+            decoded = [(text, corners) for text, corners in zip(texts, points if points is not None else [None] * len(texts)) if text]
+            decoded.sort(key=lambda item: (round(float(item[1][:, 1].min()) / 100), float(item[1][:, 0].min()))
+                         if item[1] is not None else (0, 0))
+            found.extend(text for text, _corners in decoded if text not in found)
         if not found:
             text, _points, _code = detector.detectAndDecode(attempt)
             if text and text not in found:
