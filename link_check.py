@@ -113,9 +113,10 @@ def _looks_random(label: str) -> bool:
         return True
     letters = [char for char in label if char.isalpha()]
     if len(label) >= 10 and letters:
-        vowel_share = sum(char in _VOWELS for char in letters) / len(letters)
-        longest_run = max((len(run) for run in re.findall(r"[^aeiou0-9-]+", label)), default=0)
-        if vowel_share < 0.2 or longest_run >= 5 or (digits >= 2 and vowel_share < 0.3):
+        # "y" counts as a vowel: adventisthealthsystem is words, not noise.
+        vowel_share = sum(char in _VOWELS or char == "y" for char in letters) / len(letters)
+        longest_run = max((len(run) for run in re.findall(r"[^aeiouy0-9-]+", label)), default=0)
+        if vowel_share < 0.2 or longest_run >= 6 or (digits >= 2 and vowel_share < 0.35):
             return True
     return False
 
@@ -445,8 +446,10 @@ def _judge(url, extraction, live, fetch_error, prediction, now, use_feeds=True) 
     if extraction.values.get("StatsReport") == -1:
         _signal(signals, "reported", "This host is on a list of reported phishing sites.", 50, "danger", "address")
     if extraction.tls_error or (fetch_error is not None and getattr(fetch_error, "reason", "") == "tls_verify"):
+        # A broken certificate is common on old or neglected genuine sites (phishing kits usually have a
+        # free valid one), so it is a warning, not proof: seen live on owk-aqua.ru and adventisthealthsystem.com.
         _signal(signals, "tls", "The site's security certificate is not valid, so the connection cannot be trusted.",
-                30, "danger", "address")
+                25, "warning", "address")
 
     for host in dict.fromkeys([extraction.host, final_host]):
         if _host_is_ip(host):
@@ -559,6 +562,9 @@ def _judge(url, extraction, live, fetch_error, prediction, now, use_feeds=True) 
     whois_result = extraction.whois_result
     created = getattr(whois_result, "creation_date", None) if whois_result is not None else None
     age_days = _days_since(created, now)
+    if free_hosting or user_content:
+        # The age of weebly.com or github.io says nothing about the page someone published there.
+        created, age_days = None, None
     if age_days is not None:
         if age_days < 30:
             _signal(signals, "new_domain", "The website was registered only {} day{} ago.".format(
