@@ -10,6 +10,29 @@ Sign in and paste a link into the box on the home page. That's it. The **link ch
 4. adds address warning signs (look-alike spellings such as `paypa1.com`, brand names on the wrong domain, risky endings such as `.xyz`, free hosting, new domains from WHOIS, hidden redirects, emails in the link, hacked-site folders), page warning signs (password or card forms, where they send data, pressure wording) and the Gradient Boosting model;
 5. gives **one verdict and a 0–100 risk score**: **Looks safe 0–29 · Suspicious 30–59 · Phishing 60–100**, with every reason and its points, and good signs.
 
+## Accuracy of the link check (10,000 real links)
+
+`evaluate_links.py` measures the link check on a labelled list. The shipped test set
+(`test_data/link_check_10k.csv`) has 5,000 currently reported phishing links from the public
+Phishing.Database project and 5,000 genuine links (pages with paths and home pages of popular sites).
+It is judged from the address alone, as when a site cannot be opened; the live app also reads the page.
+
+| | Rules only | With the address model |
+|---|---|---|
+| Phishing links given the verdict Phishing | 4.1% | **76.2%** |
+| Phishing links given Phishing or Suspicious | 9.0% | **85.1%** |
+| Genuine links wrongly called Phishing | 0.04% | **0.1%** |
+
+The **address model** (`address_model.py`, trained by `train_address_model.py`) is a logistic regression
+on character 3-5-grams of 400,000 real links. No host from the test set is in its training data. It is
+not applied to official brand domains or the 100,000 most visited sites (`model/popular_domains.txt`),
+where sign-in paths are normal; pages on hosting platforms (`model/hosting_platforms.txt`, e.g.
+`github.io`, `workers.dev`) are never treated as popular. 60 well-known genuine sign-in, banking and
+government pages all come out "Looks safe". Details: `model/link_check_evaluation.json`.
+
+    python evaluate_links.py test_data/link_check_10k.csv           # about 10 seconds
+    python evaluate_links.py your-links.csv --live --sample 500 -j 8  # opens each site (needs internet)
+
 The **message check** (`/text-analysis`) is on its own tab: paste an email or SMS to check its wording (credential requests, urgency, threats, prizes, parcel and KYC/PAN/Aadhaar scams, generic greetings, disguised links) with the same score bands. Every link found in the message gets a "Check this link" button.
 
 The original separate tools are kept under **Advanced tools** in the menu:

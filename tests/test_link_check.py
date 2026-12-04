@@ -225,7 +225,7 @@ class LinkCheckTests(unittest.TestCase):
         self.assertIn("email_in_link", keys(check("http://www.budgetbots.com/x/index.php?email=USER@DOMAIN.com")))
         self.assertIn("cms_folder", keys(check("http://vitahaus.com.br/wp-admin/css/blue/Dropbox/main.html")))
         self.assertIn("brand_in_path", keys(check("http://vitahaus.com.br/wp-admin/css/blue/Dropbox/main.html")))
-        self.assertEqual(check("http://192.168.0.1/login")["level"], "elevated")
+        self.assertIn(check("http://192.168.0.1/login")["level"], ("elevated", "high"))
 
     def test_new_domain_raises_and_old_domain_lowers_the_score(self):
         now = datetime.now(timezone.utc)
@@ -247,6 +247,32 @@ class LinkCheckTests(unittest.TestCase):
         self.assertEqual(summary["overall_label"], "Phishing")
         self.assertIn("score", summary)
         self.assertEqual(summary["modules"][1]["title"], "Brand and logo comparison")
+
+
+class AddressModelTests(unittest.TestCase):
+    def test_model_ships_and_separates_obvious_cases(self):
+        import address_model
+
+        self.assertTrue(address_model.available())
+        self.assertGreater(address_model.phishing_probability(
+            "https://secure-verify-account-update.duckdns.org/paypal/webscr/login.php?cmd=_login"), 0.9)
+        self.assertLess(address_model.phishing_probability("https://en.wikipedia.org/wiki/Phishing"), 0.3)
+
+    def test_established_sites_are_not_scored_by_the_address_model(self):
+        with patch("link_check._official_icon_bytes", return_value=None):
+            for url in ("https://www.paypal.com/signin", "https://accounts.google.com/signin/v2/identifier",
+                        "https://netbanking.hdfcbank.com/netbanking/", "https://www.udemy.com/join/login-popup/"):
+                with self.subTest(url=url):
+                    result = check(url)
+                    self.assertNotIn("address_model", keys(result))
+                    self.assertEqual(result["level"], "low")
+
+    def test_hosting_platform_pages_are_not_trusted_as_popular(self):
+        import brands
+
+        self.assertTrue(brands.is_hosted_page("someone.github.io", "github.io"))
+        self.assertFalse(brands.is_popular("someone.github.io", "github.io"))
+        self.assertTrue(brands.is_popular("www.wikipedia.org", "wikipedia.org"))
 
 
 class LinkCheckPageTests(unittest.TestCase):

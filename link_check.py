@@ -27,6 +27,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from PIL import Image, UnidentifiedImageError
 
+import address_model
 import brands
 import live_analysis
 import scanner
@@ -34,6 +35,13 @@ from feature import FeatureExtraction, URLFeatureError, _host_is_ip, registered_
 from text_analysis import analyze_text
 
 logger = logging.getLogger(__name__)
+
+# Address model cut-offs, chosen on 10,000 held-out links (see README). No genuine link that the
+# model scores (not official, not popular) reached 0.98; at 0.95 about 0.2% did, at 0.85 about 1%.
+ADDRESS_STRONG = 0.98
+ADDRESS_DANGER = 0.95
+ADDRESS_WARNING = 0.85
+ADDRESS_CAUTION = 0.7
 
 SAFE_BELOW = 30
 PHISHING_FROM = 60
@@ -392,8 +400,9 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     is_ip = _host_is_ip(final_host)
     owner = None if is_ip else brands.owner_of(final_domain)
     user_content = brands.is_user_content_host(final_host)
-    free_hosting = final_domain in brands.FREE_HOSTING_DOMAINS or any(
+    free_hosting = brands.is_hosted_page(final_host, final_domain) or any(
         final_host.endswith("." + item) for item in brands.FREE_HOSTING_DOMAINS)
+    popular = not is_ip and brands.is_popular(final_host, final_domain)
 
     # ------------------------------------------------------------------ the address
     authority = extraction.url.split("://", 1)[-1].split("/", 1)[0]
@@ -657,9 +666,32 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
                     "Our machine-learning model rates the site {:.0f}% likely to be phishing.".format(probability * 100),
                     points, "danger" if probability >= 0.8 else "warning", "model")
 
+    # ------------------------------------------------------------------ address model
+    # Trained on 400,000 real links. Established sites (official brand domains, the 100,000 most
+    # visited sites) are not scored by it: a login path there is normal.
+    address_probability = None
+    if not official and not popular and owner is None:
+        try:
+            address_probability = address_model.phishing_probability(final_url)
+        except Exception:
+            logger.exception("Address model failed")
+        if address_probability is not None:
+            percent = round(address_probability * 100)
+            text = "Our address model, trained on 400,000 real links, rates this address {}% likely to be phishing.".format(percent)
+            if address_probability >= ADDRESS_STRONG:
+                _signal(signals, "address_model", text, 60, "danger", "model")
+            elif address_probability >= ADDRESS_DANGER:
+                _signal(signals, "address_model", text, 40, "danger", "model")
+            elif address_probability >= ADDRESS_WARNING:
+                _signal(signals, "address_model", text, 25, "warning", "model")
+            elif address_probability >= ADDRESS_CAUTION:
+                _signal(signals, "address_model", text, 15, "warning", "model")
+
     # ------------------------------------------------------------------ good signs
     if official:
         good.append("This is {}'s official website ({}).".format(brand.name, final_domain))
+    elif popular:
+        good.append("{} is one of the 100,000 most visited websites.".format(final_domain))
     if uses_https and live and live.get("uses_https") and not any(item["key"] == "tls" for item in signals):
         good.append("The connection is encrypted (valid HTTPS certificate). Note that many scam sites have one too.")
     if age_days is not None and age_days >= 730:
@@ -690,6 +722,8 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
         score = max(score, 85)
     if official and not dangers:
         score = min(score, 10)
+    elif popular and not dangers:
+        score = min(score, 20)
     score = max(0, min(100, score))
 
     level = "high" if score >= PHISHING_FROM else ("elevated" if score >= SAFE_BELOW else "low")

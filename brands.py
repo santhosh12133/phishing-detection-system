@@ -291,3 +291,32 @@ def lookalike_of(domain: str) -> Optional[Tuple[Brand, str]]:
                         and _distance_at_most_one(part, token)):
                     return brand, token
     return None
+
+
+# ---------------------------------------------------------------------------- data-driven lists
+
+_MODEL_DIR = __import__("pathlib").Path(__file__).resolve().parent / "model"
+
+
+def _load_list(name: str) -> FrozenSet[str]:
+    path = _MODEL_DIR / name
+    if not path.exists():
+        return frozenset()
+    with path.open(encoding="utf-8") as handle:
+        return frozenset(line.strip().lower() for line in handle if line.strip() and not line.startswith("#"))
+
+
+# Registered domains that host many different phishing sites (anyone can publish there).
+HOSTING_PLATFORMS: FrozenSet[str] = _load_list("hosting_platforms.txt") | FREE_HOSTING_DOMAINS
+# The 100,000 most visited sites, with the hosting platforms above removed.
+POPULAR_DOMAINS: FrozenSet[str] = _load_list("popular_domains.txt") - HOSTING_PLATFORMS
+
+
+def is_hosted_page(host: str, domain: str) -> bool:
+    """A page on someone's own sub-site of a hosting platform, e.g. name.github.io or x.workers.dev."""
+    return domain in HOSTING_PLATFORMS and host.lower() not in (domain, "www." + domain)
+
+
+def is_popular(host: str, domain: str) -> bool:
+    """An established, widely visited website (and not a page hosted on a platform)."""
+    return domain in POPULAR_DOMAINS and not is_hosted_page(host, domain) and not is_user_content_host(host)
