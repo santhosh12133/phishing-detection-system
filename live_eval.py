@@ -27,7 +27,6 @@ TEST_FILE = Path(__file__).resolve().parent / "test_data" / "link_check_10k_b.cs
 SIZES = (100, 300, 600)
 
 _lock = threading.Lock()
-_state: Dict[str, object] = {"status": "idle"}
 
 
 def _results_path() -> Path:
@@ -127,17 +126,31 @@ def summarise(records: List[Dict]) -> Dict[str, object]:
     }
 
 
+def _progress_path() -> Path:
+    return history.db_path().with_name("live_eval_progress.json")
+
+
+def _write_progress(data: Dict[str, object]) -> None:
+    try:
+        _progress_path().parent.mkdir(parents=True, exist_ok=True)
+        temporary = _progress_path().with_suffix(".tmp")
+        temporary.write_text(json.dumps(data))
+        temporary.replace(_progress_path())
+    except OSError:
+        pass
+
+
 def _run(size: int, jobs: int, seed: int) -> None:
     items = _sample(size, seed)
     records: List[Dict] = []
     started = time.time()
-    with _lock:
-        _state.update(status="running", total=len(items), done=0, started_at=started, size=size)
+    _write_progress({"status": "running", "total": len(items), "done": 0, "started_at": started, "size": size})
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for record in pool.map(_check, items):
             records.append(record)
-            with _lock:
-                _state["done"] = len(records)
+            if len(records) % 3 == 0 or len(records) == len(items):
+                _write_progress({"status": "running", "total": len(items), "done": len(records),
+                                 "started_at": started, "size": size})
     summary = summarise(records)
     summary.update(size=size, seed=seed, seconds=round(time.time() - started),
                    finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), test_file=TEST_FILE.name)
@@ -146,29 +159,87 @@ def _run(size: int, jobs: int, seed: int) -> None:
         _results_path().write_text(json.dumps(summary, indent=2))
     except OSError:
         logger.warning("Could not save the live evaluation results")
-    with _lock:
-        _state.update(status="finished", result=summary)
+    _write_progress({"status": "finished", "total": len(items), "done": len(records)})
 
 
-def start(size: int, jobs: int = 2, seed: int = 2026) -> bool:
-    """Start a run unless one is already running. Returns False when busy."""
+_child_pid: Optional[int] = None
+
+
+def _child_main(size: int, jobs: int, seed: int) -> None:
+    """Runs in a forked, low-priority process, so web requests always come first."""
+    import os
+
+    try:
+        os.nice(15)
+    except OSError:
+        pass
+    # Locks held by other threads at fork time stay locked in the child: start with fresh ones.
+    import link_check
+    import threat_feeds
+    threat_feeds._lock = threading.Lock()
+    link_check._icon_lock = threading.Lock()
+    try:
+        _run(size, jobs, seed)
+    except Exception as error:
+        _write_progress({"status": "failed", "error": str(error)[:300]})
+    finally:
+        os._exit(0)  # never return into the web server's code
+
+
+def _child_running() -> bool:
+    import os
+
+    global _child_pid
+    if _child_pid is None:
+        return False
+    try:
+        pid, _status = os.waitpid(_child_pid, os.WNOHANG)
+    except ChildProcessError:
+        pid = _child_pid
+    if pid == 0:
+        return True
+    _child_pid = None
+    return False
+
+
+def start(size: int, jobs: int = 2, seed: int = 2026, in_process: bool = False) -> bool:
+    """Start a run unless one is already running. Returns False when busy.
+
+    The run happens in a separate low-priority process (in_process=True runs it in a thread, for tests).
+    """
+    import os
+
+    global _child_pid
     if size not in SIZES:
         raise ValueError("unsupported sample size")
     with _lock:
-        if _state.get("status") == "running":
+        if _child_running():
             return False
-        _state.clear()
-        _state["status"] = "running"
-    threading.Thread(target=_run, args=(size, jobs, seed), name="live-eval", daemon=True).start()
+        _write_progress({"status": "running", "total": size, "done": 0, "started_at": time.time(), "size": size})
+        if in_process or not hasattr(os, "fork"):
+            threading.Thread(target=_run, args=(size, jobs, seed), name="live-eval", daemon=True).start()
+            return True
+        pid = os.fork()
+        if pid == 0:
+            _child_main(size, jobs, seed)
+        _child_pid = pid
     return True
 
 
 def state() -> Dict[str, object]:
     with _lock:
-        current = dict(_state)
-    if current.get("status") in (None, "idle"):
-        try:
-            current = {"status": "finished", "result": json.loads(_results_path().read_text()), "from_file": True}
-        except (OSError, ValueError):
-            current = {"status": "idle"}
-    return current
+        running = _child_running()
+    try:
+        progress = json.loads(_progress_path().read_text())
+    except (OSError, ValueError):
+        progress = {}
+    if progress.get("status") == "running" and (running or _child_pid is None and time.time() - progress.get("started_at", 0) < 5):
+        return progress
+    if progress.get("status") == "failed":
+        return progress
+    try:
+        return {"status": "finished", "result": json.loads(_results_path().read_text())}
+    except (OSError, ValueError):
+        if progress.get("status") == "running":
+            return {"status": "failed", "error": "The test stopped before it finished (the server may have restarted)."}
+        return {"status": "idle"}

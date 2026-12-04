@@ -20,7 +20,7 @@
                 {% for size in sizes %}<option value="{{ size }}"{% if size == 300 %} selected{% endif %}>{{ size }} (half phishing)</option>{% endfor %}
             </select>
             <button class="button button--primary" type="submit"{% if run.status == 'running' %} disabled{% endif %}>Run test</button>
-            <span class="small muted">300 links take about 15 minutes on the free plan. Known-bad lists:
+            <span class="small muted">Runs in the background at low priority; 300 links take about 30 minutes on the free plan. Known-bad lists:
                 {% if feeds.enabled %}{% for name, count in feeds.counts.items() %}{{ name }} {{ '{:,}'.format(count) }}{% if not loop.last %} · {% endif %}{% else %}loading{% endfor %}{% else %}off{% endif %}</span>
         </form>
     </section>
@@ -63,6 +63,8 @@
         </details>
         {% endif %}
     </section>
+    {% elif run.status == 'failed' %}
+    {{ ui.notice('error', run.error or 'The test stopped.') }}
     {% else %}
     <div class="empty empty--soft"><p><strong>No test run yet</strong></p><p>Choose how many links to test and press Run test.</p></div>
     {% endif %}
