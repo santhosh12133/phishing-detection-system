@@ -148,9 +148,10 @@ def _run(size: int, jobs: int, seed: int) -> None:
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for record in pool.map(_check, items):
             records.append(record)
-            if len(records) % 3 == 0 or len(records) == len(items):
-                _write_progress({"status": "running", "total": len(items), "done": len(records),
-                                 "started_at": started, "size": size})
+            _write_progress({"status": "running", "total": len(items), "done": len(records),
+                             "started_at": started, "size": size})
+            if len(records) % 25 == 0:
+                logger.info("Live accuracy test: %d of %d links checked", len(records), len(items))
     summary = summarise(records)
     summary.update(size=size, seed=seed, seconds=round(time.time() - started),
                    finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), test_file=TEST_FILE.name)
@@ -170,14 +171,18 @@ def _child_main(size: int, jobs: int, seed: int) -> None:
     import os
 
     try:
-        os.nice(15)
+        os.nice(10)
     except OSError:
         pass
     # Locks held by other threads at fork time stay locked in the child: start with fresh ones.
+    # The child reuses the parent's lists and logos (copied by fork) and starts no background work
+    # of its own: reloading 392,000 sites at low priority on a 0.1 CPU stalled the test.
     import link_check
     import threat_feeds
     threat_feeds._lock = threading.Lock()
+    threat_feeds._started_pid = os.getpid()
     link_check._icon_lock = threading.Lock()
+    link_check._warm_pid = os.getpid()
     try:
         _run(size, jobs, seed)
     except Exception as error:
