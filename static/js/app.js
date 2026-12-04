@@ -36,7 +36,7 @@
       });
     });
 
-    // Link box: clear and paste buttons, example chips.
+    // Link box: clear and paste buttons.
     var urlInput = document.getElementById("url");
     var clearButton = document.querySelector("[data-clear-input]");
     var pasteButton = document.querySelector("[data-paste-input]");
@@ -56,15 +56,6 @@
         }).catch(function () { urlInput.focus(); });
       });
     }
-    document.querySelectorAll("[data-example]").forEach(function (chip) {
-      chip.addEventListener("click", function (event) {
-        if (!urlInput || !urlInput.form) { return; }
-        event.preventDefault();
-        urlInput.value = chip.getAttribute("data-example");
-        urlInput.dispatchEvent(new Event("input"));
-        if (urlInput.form.requestSubmit) { urlInput.form.requestSubmit(); } else { urlInput.form.submit(); }
-      });
-    });
 
     // Progress steps while a link check runs (it can take up to 30 seconds).
     document.querySelectorAll("form[data-progress]").forEach(function (form) {

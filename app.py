@@ -236,17 +236,8 @@ def _home(**context):
     if context["result"] is None:
         context.setdefault("recent", history.search(limit=6)[0])
         context.setdefault("overview", history.dashboard(7))
-    context.setdefault("examples", EXAMPLE_LINKS)
     return render_template("first.html", **context)
 
-
-# Shown under the link box so a first-time user can see both kinds of result.
-EXAMPLE_LINKS = (
-    ("Real PayPal", "https://www.paypal.com/signin"),
-    ("Look-alike", "https://paypa1-account-verify.top/signin"),
-    ("Real SBI", "https://www.onlinesbi.sbi/"),
-    ("Fake KYC page", "https://sbi-kyc-update.in/login"),
-)
 
 
 @app.route("/first")

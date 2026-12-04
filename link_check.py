@@ -700,9 +700,6 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
         good.append("The website has existed for {} years.".format(age_days // 365))
     if soup is not None and not password_forms and not sensitive_form:
         good.append("The page does not ask for passwords or payment details.")
-    if model and model["probability"] < 0.2 and soup is not None:
-        good.append("The machine-learning model found the page typical of genuine sites ({:.0f}% phishing).".format(
-            model["probability"] * 100))
 
     # ------------------------------------------------------------------ score
     # A "good sign" next to proof of impersonation only confuses, so strong warnings drop the weak ones.
@@ -769,6 +766,7 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
         "signals": signals,
         "good_signs": good,
         "model": model,
+        "address_model": None if address_probability is None else round(address_probability, 4),
         "checked_at": now.isoformat(timespec="seconds"),
     }
 

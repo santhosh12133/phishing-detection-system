@@ -20,14 +20,6 @@
         {{ ui.submit('Check link', 'Checking…') }}
     </div>
     {% if check_error %}<p class="check-form__error" id="url-error" role="alert">{{ ui.icon('alert', 16) }} {{ check_error }}</p>{% endif %}
-    {% if not result %}
-    <div class="examples">
-        <span class="examples__label">Try an example</span>
-        {% for label, link in examples %}
-        <a class="chip" href="{{ url_for('first', url=link) }}" data-example="{{ link }}">{{ label }}</a>
-        {% endfor %}
-    </div>
-    {% endif %}
     <ol class="progress" data-progress-steps hidden aria-live="polite">
         <li>Opening the website safely</li>
         <li>Reading its name, logo and forms</li>
@@ -94,7 +86,7 @@
     {% else %}
     <div class="empty empty--soft">
         <p><strong>No checks yet</strong></p>
-        <p>Paste a link above, or try one of the examples.</p>
+        <p>Paste a link above to run your first check.</p>
     </div>
     {% endif %}
 </section>

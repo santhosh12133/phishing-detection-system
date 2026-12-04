@@ -326,7 +326,7 @@ class LinkCheckPageTests(unittest.TestCase):
     def test_dashboard_tiles_recent_list_and_csv(self):
         empty = self.client.get("/").data
         self.assertIn(b"No checks yet", empty)
-        self.assertIn(b"Try an example", empty)
+        self.assertNotIn(b"Try an example", empty)
         self.assertNotIn(b"Last 7 days", empty)
         self.post_check("https://paypal-secure-login.xyz/signin")
         self.post_check("https://www.paypal.com/signin")
@@ -347,7 +347,7 @@ class LinkCheckPageTests(unittest.TestCase):
         history.record("link", "web", {"url": "=HYPERLINK(\"http://x\")"}, {"overall_level": "low", "overall_label": "x", "score": 1})
         self.assertIn("'=HYPERLINK", self.client.get("/history.csv").data.decode())
 
-    def test_example_link_prefills_the_box(self):
+    def test_url_parameter_prefills_the_box(self):
         page = self.client.get("/?url=https://www.paypal.com/signin").data
         self.assertIn(b'value="https://www.paypal.com/signin"', page)
 

@@ -210,7 +210,9 @@
             {% if r.fetch_error %}<dt>Page</dt><dd>Not opened: {{ r.fetch_error }}</dd>{% endif %}
             {% if r.site.site_name %}<dt>Site name</dt><dd>{{ r.site.site_name }}</dd>{% endif %}
             {% if r.site.registered %}<dt>Registered</dt><dd>{{ r.site.registered }}</dd>{% endif %}
-            {% if r.model %}<dt>ML model estimate</dt><dd>{{ '%.0f'|format(r.model.probability * 100) }}% phishing <span class="muted small">(Gradient Boosting; {{ r.model.profile }})</span></dd>{% endif %}
+            {% if r.address_model is not none %}<dt>Address model</dt><dd>{{ '%.0f'|format(r.address_model * 100) }}% phishing <span class="muted small">(trained on 400,000 real links)</span></dd>
+            {% elif r.brand and r.brand.official %}<dt>Address model</dt><dd class="muted">Not needed: official {{ r.brand.name }} website</dd>{% endif %}
+            {% if r.model %}<dt>Page-structure model</dt><dd>{{ '%.0f'|format(r.model.probability * 100) }}% phishing <span class="muted small">(Gradient Boosting on the UCI dataset; {{ r.model.profile }})</span></dd>{% endif %}
             <dt>Score bands</dt><dd>Looks safe 0–29 · Suspicious 30–59 · Phishing 60–100</dd>
         </dl>
     </div>
