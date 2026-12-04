@@ -240,7 +240,7 @@ def _home(**context):
 def first():
     if session.get("authenticated"):
         return _home(submitted_url=request.args.get("url", "")[:2048])
-    return render_template("first.html")
+    return redirect(url_for("login"))
 
 
 @app.route("/check", methods=["GET", "POST"])

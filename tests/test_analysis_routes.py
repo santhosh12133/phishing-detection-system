@@ -47,15 +47,14 @@ class AnalysisRouteTests(unittest.TestCase):
 
     # --------------------------------------------------------- access control
 
-    def test_existing_home_and_url_prediction_pages_remain_available(self):
+    def test_home_sends_guests_to_sign_in(self):
         home = self.client.get("/")
-        self.assertEqual(home.status_code, 200)
-        self.assertIn(b"Paste a link", home.data)
-        self.assertIn(b"Brand and logo comparison", home.data)
-        self.assertIn(b"Messages too", home.data)
+        self.assertEqual(home.status_code, 302)
+        self.assertEqual(home.headers["Location"], "/login")
         self.assertEqual(self.client.get("/index").status_code, 302)
         self.sign_in()
         self.assertEqual(self.client.get("/index").status_code, 200)
+        self.assertIn(b"Is this link safe?", self.client.get("/").data)
 
     def test_login_and_logout_control_private_pages(self):
         protected = ("/index", "/text-analysis", "/logo-analysis", "/live-analysis", "/performance", "/chart", "/upload")
@@ -138,15 +137,12 @@ class AnalysisRouteTests(unittest.TestCase):
 
     # ------------------------------------------------------------- navigation
 
-    def test_guest_header_only_offers_home_and_sign_in(self):
-        for path, expect_sign_in in (("/", True), ("/login", False)):
-            with self.subTest(path=path):
-                response = self.client.get(path)
-                header = response.data.split(b'<header class="guest-bar">', 1)[1].split(b"</header>", 1)[0]
-                self.assertIn(b'class="wordmark" href="/"', header)
-                self.assertEqual(b"Sign in" in header, expect_sign_in)
-                for hidden in (b"Check a message", b"Combined scan", b"URL model", b"Page inspection", b"Logo", b"Performance", b"Datasets", b"History", b"Upload", b"Log out"):
-                    self.assertNotIn(hidden, header)
+    def test_sign_in_page_is_minimal(self):
+        page = self.client.get("/login").data
+        self.assertIn(b"Sign in", page)
+        self.assertIn(b'id="uname"', page)
+        for hidden in (b"Check a message", b"Combined scan", b"History", b"Log out", b"guest-bar"):
+            self.assertNotIn(hidden, page)
 
     def test_authenticated_navigation_shows_tools_on_every_page(self):
         self.sign_in()
@@ -212,7 +208,6 @@ class AnalysisRouteTests(unittest.TestCase):
         self.assertIn(b"Threatening message", result.data)
         self.assertIn(b"Contains a direct threat of physical harm.", result.data)
         self.assertIn(b"If you feel unsafe", result.data)
-        self.assertIn(b"explainable rules", result.data)
 
     def test_overlong_message_is_rejected(self):
         self.sign_in()

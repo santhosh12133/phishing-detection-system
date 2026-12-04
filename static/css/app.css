@@ -295,13 +295,23 @@ main:focus { outline: none; }
 .checklist strong { display: block; }
 .checklist span { color: var(--text-secondary); }
 
-.signin { width: 100%; max-width: 380px; margin: 0 auto; }
-.signin h1 { font-size: var(--text-xl); }
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: var(--s6) var(--s4); }
+.auth { width: 100%; max-width: 360px; margin-top: -6vh; }
+.auth__brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: var(--s6); }
+.auth__brand .wordmark { font-size: 17px; }
+.brand-mark, .auth__mark { display: inline-grid; place-items: center; flex: none; border-radius: 9px; background: var(--ink); color: #fff; }
+.auth__mark { width: 36px; height: 36px; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; }
+.wordmark--with-mark { display: inline-flex; align-items: center; gap: var(--s2); }
+.auth__card { display: grid; gap: var(--s5); padding: var(--s8) var(--s6); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 2px rgba(20, 22, 24, 0.04), 0 12px 32px rgba(20, 22, 24, 0.06); }
+.auth__card h1 { font-size: var(--text-xl); }
+.auth__card .form { gap: var(--s4); }
+.auth__card .button { width: 100%; min-height: 44px; margin-top: var(--s1); }
 
 /* ------------------------------------------------------------ check pages -- */
 /* The two main screens: one box to paste into, one answer underneath. */
 .app-content--check { max-width: 820px; }
-.check-hero { margin-bottom: var(--s5); }
+.check-hero { margin-bottom: var(--s4); }
 .check-hero h1 { font-size: 28px; letter-spacing: -0.02em; }
 .check-hero p { margin-top: var(--s2); max-width: 620px; color: var(--text-secondary); font-size: var(--text-lg); }
 

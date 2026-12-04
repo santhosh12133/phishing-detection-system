@@ -6,7 +6,6 @@
 {% if session.get('authenticated') %}
 <header class="check-hero">
     <h1>Is this link safe?</h1>
-    <p>Paste any link. We open the website safely, read its name and logo, compare it with the real brand, and give you one clear answer.</p>
 </header>
 
 {{ ui.mode_switch('link') }}
@@ -16,29 +15,18 @@
     <label class="visually-hidden" for="url">Link to check</label>
     <div class="check-form__row">
         <span class="check-form__icon" aria-hidden="true">{{ ui.icon('link', 18) }}</span>
-        <input class="check-form__input" id="url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" required placeholder="Paste a link, e.g. https://example.com/login" value="{{ submitted_url }}" aria-describedby="url-hint{% if check_error %} url-error{% endif %}"{% if check_error %} aria-invalid="true"{% endif %}{% if not result %} autofocus{% endif %}>
+        <input class="check-form__input" id="url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" required placeholder="Paste a link, e.g. https://example.com/login" value="{{ submitted_url }}"{% if check_error %} aria-describedby="url-error"{% endif %}{% if check_error %} aria-invalid="true"{% endif %}{% if not result %} autofocus{% endif %}>
         {{ ui.submit('Check link', 'Checking…') }}
     </div>
     {% if check_error %}<p class="check-form__error" id="url-error" role="alert">{{ ui.icon('alert', 16) }} {{ check_error }}</p>{% endif %}
-    <p class="check-form__hint" id="url-hint">Takes up to 30 seconds. The page is read without running its scripts, and nothing you paste is shared.</p>
 </form>
 
 {% if result %}
 <section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
     {{ ui.link_result(result) }}
     {{ ui.saved_scan(scan_id) }}
-    <p class="caveat">A screening result is a strong hint, not a guarantee. When in doubt, type the company's address yourself instead of using the link.</p>
 </section>
 {% else %}
-<section class="how" aria-labelledby="how-title">
-    <h2 class="visually-hidden" id="how-title">What the check looks at</h2>
-    <ol class="how__steps">
-        <li><strong>The address</strong><span>Look-alike names, brand names in the wrong place, risky endings, new domains.</span></li>
-        <li><strong>The page</strong><span>Password and card forms, where they send data, and pressure wording.</span></li>
-        <li><strong>Brand and logo</strong><span>Who the page claims to be, compared with that brand's real website and logo.</span></li>
-    </ol>
-</section>
-
 {% if recent %}
 <section class="section stack" aria-labelledby="recent-title">
     <div class="flex-between">
@@ -64,25 +52,5 @@
 {% endif %}
 {% endif %}
 
-{% else %}
-<div class="landing">
-    <div>
-        <h1>Paste a link. Find out if it's safe or phishing.</h1>
-        <p class="landing__lead">One box, one answer. We open the website safely, compare its name and logo with the real brand, and give you a risk score from 0 to 100 with the reasons in plain words.</p>
-        <div class="landing__actions">
-            <a class="button button--primary" href="{{ url_for('login', next=url_for('first')) }}">Sign in to start</a>
-        </div>
-    </div>
-    <section aria-labelledby="checks-title">
-        <h2 class="visually-hidden" id="checks-title">What is checked</h2>
-        <ul class="checklist">
-            <li><strong>Brand and logo comparison</strong><span>Works out which company the page pretends to be and checks it against that company's real website and logo.</span></li>
-            <li><strong>Address warning signs</strong><span>Look-alike spellings, brand names on the wrong domain, new or throwaway domains, hidden redirects.</span></li>
-            <li><strong>Page warning signs</strong><span>Password and card forms, where they send your data, and pressure wording.</span></li>
-            <li><strong>Machine-learning model</strong><span>Gradient Boosting model trained on the UCI phishing dataset, added to the score.</span></li>
-            <li><strong>Messages too</strong><span>Paste an email or SMS on its own tab to check its wording and every link in it.</span></li>
-        </ul>
-    </section>
-</div>
 {% endif %}
 {% endblock %}

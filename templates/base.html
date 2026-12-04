@@ -20,7 +20,7 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <div class="sidebar__top">
-            <a class="wordmark" href="{{ url_for('first') }}">Phishing Detection</a>
+            <a class="wordmark wordmark--with-mark" href="{{ url_for('first') }}"><span class="brand-mark" aria-hidden="true">{{ ui.icon('shield-check', 16) }}</span>Phishing Detection</a>
             <button class="button button--quiet menu-button" type="button" aria-controls="primary-nav" aria-expanded="false" data-menu-toggle>
                 <span data-menu-icon="open">{{ ui.icon('menu', 18) }}</span><span data-menu-icon="close" hidden>{{ ui.icon('close', 18) }}</span>
                 <span>Menu</span>
@@ -62,18 +62,19 @@
         </div>
     </main>
 </div>
+{% elif request.endpoint == 'login' %}
+<main class="auth-page" id="main" tabindex="-1">
+    {{ self.content() }}
+</main>
 {% else %}
 <div class="guest">
     <header class="guest-bar">
         <a class="wordmark" href="{{ url_for('first') }}">Phishing Detection</a>
-        {% if request.endpoint != 'login' %}
         <nav aria-label="Main"><a class="button button--secondary button--small" href="{{ url_for('login') }}">Sign in</a></nav>
-        {% endif %}
     </header>
     <main class="guest-main" id="main" tabindex="-1">
         {{ self.content() }}
     </main>
-    <footer class="guest-footer">Screening results support a decision; they do not prove that something is safe.</footer>
 </div>
 {% endif %}
 </body>

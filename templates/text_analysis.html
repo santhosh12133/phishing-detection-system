@@ -5,7 +5,6 @@
 {% block content %}
 <header class="check-hero">
     <h1>Is this message a scam?</h1>
-    <p>Paste an email, SMS or WhatsApp message. We look for the tricks scammers use and pick out every link so you can check it too.</p>
 </header>
 
 {{ ui.mode_switch('message') }}
@@ -13,11 +12,10 @@
 <form class="check-form" action="{{ url_for('text_analysis') }}#result" method="post" novalidate>
     {{ ui.csrf() }}
     <label class="visually-hidden" for="message">Message to check</label>
-    <textarea class="check-form__textarea" id="message" name="message" rows="7" maxlength="20000" required placeholder="Paste the whole message here" aria-describedby="message-hint{% if text_error %} message-error{% endif %}"{% if text_error %} aria-invalid="true"{% endif %}{% if not text_result %} autofocus{% endif %}>{{ text_value }}</textarea>
+    <textarea class="check-form__textarea" id="message" name="message" rows="7" maxlength="20000" required placeholder="Paste an email, SMS or WhatsApp message"{% if text_error %} aria-describedby="message-error"{% endif %}{% if text_error %} aria-invalid="true"{% endif %}{% if not text_result %} autofocus{% endif %}>{{ text_value }}</textarea>
     {% if text_error %}<p class="check-form__error" id="message-error" role="alert">{{ ui.icon('alert', 16) }} {{ text_error }}</p>{% endif %}
     <div class="check-form__actions">
         {{ ui.submit('Check message', 'Checking…') }}
-        <p class="check-form__hint" id="message-hint">Up to 20,000 characters.</p>
     </div>
 </form>
 
@@ -59,7 +57,7 @@
 
     {% if text_result.links %}
     <section class="block" aria-labelledby="links-title">
-        <div class="block__title"><h2 id="links-title">Links in this message</h2><p>Check where each one really goes</p></div>
+        <div class="block__title"><h2 id="links-title">Links in this message</h2></div>
         <ul class="link-list">
             {% for link in text_result.links %}
             <li>
@@ -76,7 +74,6 @@
     {% endif %}
 
     {{ ui.saved_scan(scan_id) }}
-    <p class="caveat">The message check uses explainable rules, not a judgement of the sender's intent. Score bands: Looks safe 0–29, Suspicious 30–59, Likely phishing 60–100.</p>
 </section>
 {% endif %}
 {% endblock %}
