@@ -111,6 +111,12 @@ _WHOLE_WORD_ONLY: FrozenSet[str] = frozenset(
     "paytm airtel irctc uidai epfo".split()
 )
 
+# Brand names that are also everyday words: in a site name they say little on their own
+# (star-telegram.com is a newspaper, steam-cleaning.com a cleaner).
+COMMON_WORD_TOKENS: FrozenSet[str] = frozenset(
+    "telegram chase steam apple ups axis citi jio adobe kotak spotify ebay amex dhl".split()
+)
+
 # Hosts on official domains where anyone can publish content, so being "on google.com" or
 # "on amazonaws.com" proves nothing about who made the page.
 USER_CONTENT_HOSTS: Tuple[str, ...] = (

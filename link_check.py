@@ -424,10 +424,12 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
             # "paypal-login.xyz" names the brand outright. A name hidden inside a longer word
             # ("netflixtechblog.com") is only a strong sign together with other scam patterns.
             label = _domain_label(host_domain)
-            scam_context = ("-" in label or _tld(host) in brands.RISKY_TLDS
+            everyday_word = bool(set(brand.tokens) & brands.COMMON_WORD_TOKENS)
+            scam_context = (("-" in label and not everyday_word) or _tld(host) in brands.RISKY_TLDS
                             or host_domain in brands.FREE_HOSTING_DOMAINS
                             or any(word in host.replace(".", "") for word in _SUSPICIOUS_HOST_WORDS if len(word) >= 5))
-            if brands.host_mention(host, brand) == "word" or scam_context:
+            strong_word = brands.host_mention(host, brand) == "word" and not everyday_word
+            if strong_word or scam_context:
                 _signal(signals, "brand_in_address",
                         "The address uses the name '{}' but the website is {}, not {}'s official {}.".format(
                             brand.name, host_domain, brand.name, brand.main_domain),

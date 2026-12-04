@@ -17,11 +17,15 @@ Sign in and paste a link into the box on the home page. That's it. The **link ch
 Phishing.Database project and 5,000 genuine links (pages with paths and home pages of popular sites).
 It is judged from the address alone, as when a site cannot be opened; the live app also reads the page.
 
-| | Rules only | With the address model |
-|---|---|---|
-| Phishing links given the verdict Phishing | 4.1% | **76.2%** |
-| Phishing links given Phishing or Suspicious | 9.0% | **85.1%** |
-| Genuine links wrongly called Phishing | 0.04% | **0.1%** |
+| | Rules only | Test 1 | Test 2 (new links) |
+|---|---|---|---|
+| Phishing links given the verdict Phishing | 4.1% | **76.3%** | **76.6%** |
+| Phishing links given Phishing or Suspicious | 9.0% | **85.6%** | **84.9%** |
+| Genuine links wrongly called Phishing | 0.04% | **0.06%** | **0.02%** |
+
+Test 2 (`test_data/link_check_10k_b.csv`) shares no website with test 1 or the training data, and half
+of its genuine links are home pages of less popular sites (rank 100,000 to 1,000,000) that are not on
+the popular list; none of those was called Phishing.
 
 The **address model** (`address_model.py`, trained by `train_address_model.py`) is a logistic regression
 on character 3-5-grams of 400,000 real links. No host from the test set is in its training data. It is
@@ -31,6 +35,7 @@ where sign-in paths are normal; pages on hosting platforms (`model/hosting_platf
 government pages all come out "Looks safe". Details: `model/link_check_evaluation.json`.
 
     python evaluate_links.py test_data/link_check_10k.csv           # about 10 seconds
+    python evaluate_links.py test_data/link_check_10k_b.csv
     python evaluate_links.py your-links.csv --live --sample 500 -j 8  # opens each site (needs internet)
 
 The **message check** (`/text-analysis`) is on its own tab: paste an email or SMS to check its wording (credential requests, urgency, threats, prizes, parcel and KYC/PAN/Aadhaar scams, generic greetings, disguised links) with the same score bands. Every link found in the message gets a "Check this link" button.

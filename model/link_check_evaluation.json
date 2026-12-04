@@ -1,6 +1,6 @@
 {
   "test_set": "test_data/link_check_10k.csv: 5,000 reported phishing links (mitchellkrogza/Phishing.Database, active list, Dec 2026) and 5,000 genuine links (2,500 with paths from faizann24 data.csv, 2,500 home pages from zer0h/top-1000000-domains top 100k)",
-  "held_out": "No host in the test set appears in the address model's 400,000 training links.",
+  "held_out": "No host from either test set appears in the address model's 400,000 training links.",
   "mode": "address only (pages not opened), as when a site cannot be reached; live checks add page, brand and logo evidence",
   "before_address_model": {
     "phishing_verdict": 0.041,
@@ -8,11 +8,10 @@
     "genuine_called_phishing": 0.0004
   },
   "after": {
-    "phishing_verdict": 0.762,
-    "phishing_or_suspicious": 0.851,
-    "genuine_called_phishing": 0.001,
-    "genuine_called_suspicious": 0.0022,
-    "precision_phishing_verdict": 0.999
+    "phishing_verdict": 0.763,
+    "phishing_or_suspicious": 0.856,
+    "genuine_called_phishing": 0.0006,
+    "genuine_called_suspicious": 0.003
   },
   "genuine_split": {
     "home_pages_called_phishing": 0.0007,
@@ -20,5 +19,14 @@
     "note": "almost the same with the popular-sites list switched off"
   },
   "well_known_sites_check": "60 genuine sign-in, banking, shopping and government pages (Google, PayPal, SBI, HDFC, Flipkart, IRCTC, UIDAI, ...): all Looks safe",
-  "run": "python evaluate_links.py test_data/link_check_10k.csv"
+  "run": "python evaluate_links.py test_data/link_check_10k.csv; python evaluate_links.py test_data/link_check_10k_b.csv",
+  "second_test": {
+    "file": "test_data/link_check_10k_b.csv",
+    "contents": "5,000 other reported phishing links and 5,000 genuine links: 2,500 pages with paths, 2,500 home pages of less popular sites (rank 100,000 to 1,000,000, not on the popular list); no host shared with the first test or training",
+    "phishing_verdict": 0.766,
+    "phishing_or_suspicious": 0.849,
+    "genuine_called_phishing": 0.0002,
+    "genuine_called_suspicious": 0.0034,
+    "less_popular_home_pages_called_phishing": 0.0
+  }
 }

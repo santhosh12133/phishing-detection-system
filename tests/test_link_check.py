@@ -202,6 +202,10 @@ class LinkCheckTests(unittest.TestCase):
         self.assertEqual(result["level"], "high")
         self.assertIn("logo loaded from PayPal's servers", result["brand"]["evidence"])
 
+    def test_brand_names_that_are_everyday_words(self):
+        self.assertNotIn("brand_in_address", keys(check("https://sportsblogs.star-telegram.com/colleges/2011/x")))
+        self.assertIn("brand_in_address", keys(check("https://telegram-login-verify.top/")))
+
     def test_brand_name_without_a_form_is_not_impersonation(self):
         self.assertNotIn("impersonation", keys(check("https://dailymarkets.com/paypal")))
 
