@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Bulk check results{% endblock %}
+{% block head %}{% if job.status == 'running' %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text"><p class="breadcrumb"><a href="{{ url_for('bulk') }}">Bulk check</a> / Results</p><h1>{{ job.total }} link{{ '' if job.total == 1 else 's' }}</h1>
+        <p>{{ 'Full check (pages opened)' if job.params.open_pages else 'Quick check (addresses)' }}</p></div>
+    {% if job.status == 'finished' %}<div class="page-header__actions"><a class="button button--primary" href="{{ url_for('bulk_csv', job_id=job.id) }}">{{ ui.icon('download', 15) }}Download CSV</a><a class="button button--secondary" href="{{ url_for('bulk') }}">New check</a></div>{% endif %}
+</header>
+{% if job.status == 'running' %}
+<section class="stack-sm" aria-live="polite"><p><strong>Checking…</strong> {{ job.done }} of {{ job.total }} done. This page refreshes itself.</p>
+<div class="meter"><span style="width: {{ (job.done * 100 / (job.total or 1))|round|int }}%"></span></div></section>
+{% elif job.status == 'failed' %}{{ ui.notice('error', 'The check stopped: ' ~ job.error) }}
+{% else %}
+{% set c = job.result.counts %}
+<div class="tiles tiles--3 stack-gap">
+    <div class="tile tile--high"><span class="tile__label"><span class="dot dot--high"></span>Phishing</span><span class="tile__value">{{ c.high }}</span></div>
+    <div class="tile tile--elevated"><span class="tile__label"><span class="dot dot--elevated"></span>Suspicious</span><span class="tile__value">{{ c.elevated }}</span></div>
+    <div class="tile tile--low"><span class="tile__label"><span class="dot dot--low"></span>Looks safe</span><span class="tile__value">{{ c.low }}</span></div>
+</div>
+<div class="table-wrap section">
+    <table class="table table--stack table--list">
+        <thead><tr><th scope="col" class="cell-fill">Link</th><th scope="col">Result</th><th scope="col" class="num">Score</th></tr></thead>
+        <tbody>
+        {% for row in job.result.rows %}
+        <tr><th scope="row" class="cell-fill"><span class="mono truncate" title="{{ row.url }}">{{ row.url }}</span><small class="reason-note">{{ row.reason }}</small></th>
+            <td>{% if row.level %}{{ ui.level_badge(row.level) }}{% else %}<span class="muted small">{{ row.label }}</span>{% endif %}</td>
+            <td class="num" data-label="Score">{{ row.score if row.score is not none else '–' }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="caveat">Results are kept until the server restarts. Download the CSV to keep them.</p>
+{% endif %}
+{% endblock %}

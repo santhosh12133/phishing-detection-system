@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Phishing Detection settings</title><link rel="stylesheet" href="popup.css"></head>
+<body style="width:auto;max-width:520px">
+  <h1>Settings</h1>
+  <form id="settings" style="display:grid;gap:10px">
+    <label>Server address<br><input id="server" type="url" placeholder="https://phishing-detection-hqyl.onrender.com" style="width:100%"></label>
+    <label>API key<br><input id="apiKey" type="password" autocomplete="off" style="width:100%"></label>
+    <button type="submit">Save</button>
+    <p id="status" class="advice"></p>
+  </form>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -32,7 +32,15 @@
                 <div class="nav-group">
                     {{ nav_item('first', 'Check a link', ('check',)) }}
                     {{ nav_item('text_analysis', 'Check a message') }}
+                    {{ nav_item('qr', 'Check a QR code') }}
+                    {{ nav_item('email_page', 'Check an email') }}
                     {{ nav_item('scan_history', 'History', ('history_detail',)) }}
+                </div>
+                <div class="nav-group">
+                    <p class="nav-group__title">For teams</p>
+                    {{ nav_item('bulk', 'Bulk check', ('bulk_job',)) }}
+                    {{ nav_item('lookalikes_page', 'Look-alike domains', ('lookalike_job',)) }}
+                    {{ nav_item('integrations', 'Extension and bot') }}
                 </div>
                 <div class="nav-group">
                     <p class="nav-group__title">Advanced tools</p>

@@ -21,6 +21,12 @@ from envfile import load_env_file
 load_env_file()
 
 import api  # noqa: E402
+import bulk_check  # noqa: E402
+import email_check  # noqa: E402
+import jobs  # noqa: E402
+import lookalikes  # noqa: E402
+import qr_check  # noqa: E402
+import telegram_bot  # noqa: E402
 import history  # noqa: E402
 import link_check  # noqa: E402
 import live_eval  # noqa: E402
@@ -73,6 +79,7 @@ AUTH_PASSWORD_HASH = os.environ.get("PHISHING_APP_PASSWORD_HASH", "")
 
 url_classifier = scanner.url_classifier
 app.register_blueprint(api.bp)
+app.register_blueprint(telegram_bot.bp)
 
 
 def validate_production_config() -> None:
@@ -134,8 +141,8 @@ def inject_current_user():
 def protect_post_requests():
     if request.method != "POST" or not app.config.get("CSRF_ENABLED", True):
         return None
-    if request.blueprint == "api":
-        return None  # API calls authenticate with an API key, not a browser session
+    if request.blueprint in ("api", "telegram"):
+        return None  # API calls use an API key and Telegram a webhook secret, not a browser session
     expected = session.get("_csrf_token", "")
     supplied = request.form.get("csrf_token", "")
     if not expected or not supplied or not hmac.compare_digest(expected.encode(), supplied.encode()):
@@ -146,7 +153,7 @@ def protect_post_requests():
 @app.before_request
 def require_login():
     public_endpoints = {"first", "login", "logout", "static", "healthz", "favicon"}
-    if request.endpoint is None or request.endpoint in public_endpoints or request.blueprint == "api":
+    if request.endpoint is None or request.endpoint in public_endpoints or request.blueprint in ("api", "telegram"):
         return None
     if session.get("authenticated"):
         return None
@@ -264,6 +271,171 @@ def check():
     scan_id = _save("link", {"url": url}, link_check.to_summary(result), result)
     logger.info("Link check level=%s score=%s fetched=%s", result["level"], result["score"], result["fetched"])
     return _home(result=result, submitted_url=url, scan_id=scan_id)
+
+
+# ------------------------------------------------------------------ QR code, email, feedback
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+def _upload_bytes(field: str) -> bytes:
+    upload = request.files.get(field)
+    if upload is None or not upload.filename:
+        return b""
+    return upload.stream.read(_MAX_UPLOAD_BYTES + 1)
+
+
+@app.route("/qr", methods=["GET", "POST"])
+def qr():
+    """Read a QR code from a photo or screenshot and explain what it does."""
+    if request.method == "GET":
+        return render_template("qr.html", codes=None, qr_error=None, scan_id=None)
+    _check_rate_limit("analysis")
+    data = _upload_bytes("image")
+    try:
+        payloads = qr_check.decode(data)
+    except qr_check.QRCheckError as error:
+        return render_template("qr.html", codes=None, qr_error=str(error), scan_id=None), 400
+    if not payloads:
+        return render_template("qr.html", codes=None, scan_id=None,
+                               qr_error="No QR code was found. Take a sharper, straight-on photo with the whole code visible."), 422
+    codes = []
+    scan_id = None
+    for payload in payloads[:3]:
+        code = qr_check.classify(payload)
+        code["payload"] = payload[:1000]
+        if code["kind"] == "link":
+            try:
+                code["result"] = link_check.check_link(code["url"])
+                if scan_id is None:
+                    scan_id = _save("link", {"url": code["url"]}, link_check.to_summary(code["result"]), code["result"])
+            except link_check.LinkCheckError as error:
+                code["error"] = str(error)
+        codes.append(code)
+    return render_template("qr.html", codes=codes, qr_error=None, scan_id=scan_id)
+
+
+@app.route("/email", methods=["GET", "POST"])
+def email_page():
+    """Check a saved email (.eml) for phishing."""
+    if request.method == "GET":
+        return render_template("email.html", result=None, email_error=None, scan_id=None)
+    _check_rate_limit("analysis")
+    data = _upload_bytes("eml") or request.form.get("source", "").encode("utf-8")[:_MAX_UPLOAD_BYTES]
+    try:
+        result = email_check.check_email(data)
+    except email_check.EmailCheckError as error:
+        return render_template("email.html", result=None, email_error=str(error), scan_id=None), 400
+    target = result["subject"] or result["from_address"] or "(email)"
+    scan_id = _save("email", {"message": "Email: {} (from {})".format(target, result["from_address"])},
+                    email_check.to_summary(result), {k: v for k, v in result.items()})
+    return render_template("email.html", result=result, email_error=None, scan_id=scan_id)
+
+
+@app.route("/history/<scan_id>/feedback", methods=["POST"])
+def history_feedback(scan_id):
+    verdict = request.form.get("verdict", "")
+    if not history.set_feedback(scan_id, verdict):
+        abort(404)
+    target = request.form.get("next", "")
+    if target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return redirect(target + "#feedback")
+    return redirect(url_for("history_detail", scan_id=scan_id))
+
+
+# ------------------------------------------------------------------ bulk check and look-alike domains
+
+@app.route("/bulk", methods=["GET", "POST"])
+def bulk():
+    if request.method == "GET":
+        return render_template("bulk.html", bulk_error=None, text="")
+    _check_rate_limit("analysis")
+    text = request.form.get("links", "")[:200_000]
+    links = bulk_check.parse_links(text, _upload_bytes("file"))
+    open_pages = request.form.get("mode") == "full"
+    limit = bulk_check.MAX_FULL if open_pages else bulk_check.MAX_QUICK
+    if not links:
+        return render_template("bulk.html", bulk_error="No links found. Paste one link per line or upload a CSV file.",
+                               text=text), 400
+    if len(links) > limit:
+        return render_template("bulk.html", text=text, bulk_error="{} links found; the limit is {} in this mode.".format(
+            len(links), limit)), 400
+    job_id = jobs.start("bulk", AUTH_USERNAME, len(links),
+                        lambda progress: bulk_check.run(links, open_pages, progress), {"open_pages": open_pages})
+    return redirect(url_for("bulk_job", job_id=job_id))
+
+
+@app.route("/bulk/<job_id>")
+def bulk_job(job_id):
+    job = jobs.get(job_id, "bulk") or abort(404)
+    return render_template("bulk_job.html", job=job)
+
+
+@app.route("/bulk/<job_id>.csv")
+def bulk_csv(job_id):
+    job = jobs.get(job_id, "bulk") or abort(404)
+    if job["status"] != "finished":
+        abort(409)
+    response = app.response_class(bulk_check.to_csv(job["result"]), mimetype="text/csv")
+    response.headers["Content-Disposition"] = 'attachment; filename="bulk-check.csv"'
+    return response
+
+
+@app.route("/lookalikes", methods=["GET", "POST"])
+def lookalikes_page():
+    if request.method == "GET":
+        return render_template("lookalikes.html", lookalike_error=None, domain="")
+    _check_rate_limit("analysis")
+    value = request.form.get("domain", "")[:300]
+    try:
+        domain = lookalikes.normalise(value)
+    except lookalikes.LookalikeError as error:
+        return render_template("lookalikes.html", lookalike_error=str(error), domain=value), 400
+    total = len(lookalikes.generate(domain))
+    job_id = jobs.start("lookalikes", AUTH_USERNAME, total, lambda progress: lookalikes.search(domain, progress),
+                        {"domain": domain})
+    return redirect(url_for("lookalike_job", job_id=job_id))
+
+
+@app.route("/lookalikes/<job_id>")
+def lookalike_job(job_id):
+    job = jobs.get(job_id, "lookalikes") or abort(404)
+    return render_template("lookalike_job.html", job=job)
+
+
+# ------------------------------------------------------------------ browser extension and Telegram bot
+
+@app.route("/integrations", methods=["GET", "POST"])
+def integrations():
+    message = None
+    if request.method == "POST":
+        if not telegram_bot.configured():
+            abort(400)
+        try:
+            answer = telegram_bot.register_webhook(request.host_url)
+            message = ("success", "The bot is connected. Open it in Telegram and send /start.") if answer.get("ok") else \
+                ("error", "Telegram refused: {}".format(answer.get("description", "unknown error")))
+        except Exception as error:
+            logger.warning("Telegram webhook registration failed: %s", error)
+            message = ("error", "Telegram could not be reached. Check TELEGRAM_BOT_TOKEN and try again.")
+    return render_template("integrations.html", api_enabled=api.api_enabled(), telegram=telegram_bot.configured(),
+                           message=message, base_url=request.host_url.rstrip("/"))
+
+
+@app.route("/extension.zip")
+def extension_zip():
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    folder = PROJECT_ROOT / "extension"
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(folder.iterdir()):
+            if path.is_file():
+                archive.write(path, "phishing-detection-extension/" + path.name)
+    response = app.response_class(buffer.getvalue(), mimetype="application/zip")
+    response.headers["Content-Disposition"] = 'attachment; filename="phishing-detection-extension.zip"'
+    return response
 
 
 @app.route("/favicon.ico")
@@ -608,14 +780,15 @@ def history_csv():
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["date_utc", "type", "checked", "verdict", "risk_score", "level", "source", "id"])
+    writer.writerow(["date_utc", "type", "checked", "verdict", "risk_score", "level", "user_feedback", "source", "id"])
     labels = {"high": "Phishing", "elevated": "Suspicious", "low": "Looks safe"}
     for item in history.export_rows():
         target = item["target"]
         if target[:1] in ("=", "+", "-", "@"):
             target = "'" + target  # stop spreadsheet apps from running it as a formula
         writer.writerow([item["created_at"], item["kind_label"], target, labels.get(item["level"], ""),
-                         "" if item["score"] is None else item["score"], item["level"] or "", item["source"], item["id"]])
+                         "" if item["score"] is None else item["score"], item["level"] or "",
+                         {"correct": "right", "wrong": "wrong"}.get(item.get("feedback"), ""), item["source"], item["id"]])
     response = app.response_class(buffer.getvalue(), mimetype="text/csv")
     response.headers["Content-Disposition"] = 'attachment; filename="phishing-checks.csv"'
     return response

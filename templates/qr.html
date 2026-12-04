@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Check a QR code{% endblock %}
+{% block content_class %} app-content--check{% endblock %}
+{% block content %}
+<header class="check-hero"><h1>Is this QR code safe?</h1></header>
+{{ ui.mode_switch('qr') }}
+
+<form class="check-form" action="{{ url_for('qr') }}#result" method="post" enctype="multipart/form-data" novalidate>
+    {{ ui.csrf() }}
+    <label class="drop" for="image">
+        {{ ui.icon('upload', 22) }}
+        <span class="drop__title">Choose a photo or screenshot of the QR code</span>
+        <span class="drop__hint">PNG, JPG or WEBP, up to 8 MB. Payment (UPI) QR codes are explained too.</span>
+        <input class="drop__input" id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" required{% if qr_error %} aria-invalid="true" aria-describedby="qr-error"{% endif %}>
+        <span class="drop__file" data-file-name></span>
+    </label>
+    {% if qr_error %}<p class="check-form__error" id="qr-error" role="alert">{{ ui.icon('alert', 16) }} {{ qr_error }}</p>{% endif %}
+    <div class="check-form__actions">{{ ui.submit('Check QR code', 'Checking…') }}</div>
+</form>
+
+{% if codes %}
+<section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
+    {% for code in codes %}
+    {% if code.kind == 'link' and code.result %}
+        <p class="qr-payload"><span class="muted">This QR code opens</span> <span class="url">{{ code.url }}</span></p>
+        {{ ui.link_result(code.result) }}
+    {% elif code.kind == 'upi' %}
+        {{ ui.score_card(code.level, 85 if code.level == 'high' else 45, 'Payment QR: you would pay' if code.level != 'high' else 'Likely scam',
+                         code.summary ~ '.', 'Only scan to pay someone you are paying on purpose. Never scan a QR or enter your UPI PIN to receive money.') }}
+        <section class="block" aria-labelledby="upi-title">
+            <div class="block__title"><h2 id="upi-title">What this QR code does</h2></div>
+            <dl class="facts">
+                <dt>Pays to</dt><dd>{{ code.name or 'No name given' }} <span class="mono small">{{ code.payee }}</span></dd>
+                <dt>Amount</dt><dd>{{ '₹' ~ code.amount if code.amount else 'You type the amount' }}</dd>
+                {% if code.note %}<dt>Payment note</dt><dd>{{ code.note }}</dd>{% endif %}
+            </dl>
+        </section>
+        <section class="block"><div class="block__title"><h2>Why we flagged it</h2></div>
+            <ul class="reasons">{% for text in code.warnings %}<li class="reason reason--{{ 'danger' if loop.first else 'warning' }}"><span class="reason__icon">{{ ui.icon('alert' if loop.first else 'info', 16) }}</span><span class="reason__text">{{ text }}</span></li>{% endfor %}</ul>
+        </section>
+    {% else %}
+        <section class="block">
+            <div class="block__title"><h2>This QR code contains {{ 'Wi-Fi details' if code.kind == 'wifi' else ('contact details' if code.kind == 'contact' else 'text') }}</h2></div>
+            <p class="text-preview">{{ code.summary }}</p>
+            {% if code.error %}<p class="muted small">{{ code.error }}</p>{% endif %}
+        </section>
+    {% endif %}
+    {% endfor %}
+    {{ ui.feedback(scan_id) }}
+</section>
+{% endif %}
+{% endblock %}

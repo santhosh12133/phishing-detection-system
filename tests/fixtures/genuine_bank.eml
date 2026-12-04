@@ -1,0 +1,10 @@
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=hdfcbank.net; dkim=pass header.d=hdfcbank.net; dmarc=pass header.from=hdfcbank.net
+From: HDFC Bank InstaAlerts <alerts@hdfcbank.net>
+To: customer@example.com
+Subject: Your monthly account statement is ready
+Date: Thu, 3 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Hello Santhosh,</p><p>Your statement for November is ready. View it in NetBanking at
+<a href="https://netbanking.hdfcbank.com/netbanking/">netbanking.hdfcbank.com</a>.</p></body></html>

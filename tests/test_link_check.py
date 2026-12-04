@@ -339,7 +339,7 @@ class LinkCheckPageTests(unittest.TestCase):
         self.assertEqual(csv_response.status_code, 200)
         self.assertEqual(csv_response.mimetype, "text/csv")
         lines = csv_response.data.decode().strip().splitlines()
-        self.assertEqual(lines[0], "date_utc,type,checked,verdict,risk_score,level,source,id")
+        self.assertEqual(lines[0], "date_utc,type,checked,verdict,risk_score,level,user_feedback,source,id")
         self.assertEqual(len(lines), 3)
         self.assertIn("Phishing", csv_response.data.decode())
 

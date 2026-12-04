@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Look-alikes of {{ job.params.domain }}{% endblock %}
+{% block head %}{% if job.status == 'running' %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div class="page-header__text"><p class="breadcrumb"><a href="{{ url_for('lookalikes_page') }}">Look-alike domains</a> / Results</p>
+        <h1>Look-alikes of <span class="mono">{{ job.params.domain }}</span></h1></div>
+</header>
+{% if job.status == 'running' %}
+<section class="stack-sm" aria-live="polite"><p><strong>Checking…</strong> {{ job.done }} of {{ job.total }} variations looked up. This page refreshes itself.</p>
+<div class="meter"><span style="width: {{ (job.done * 100 / (job.total or 1))|round|int }}%"></span></div></section>
+{% elif job.status == 'failed' %}{{ ui.notice('error', 'The search stopped: ' ~ job.error) }}
+{% else %}
+{% set r = job.result %}
+<p class="lead-line"><strong>{{ r.registered|length }}</strong> of {{ r.generated }} variations are registered{% if r.timed_out %} ({{ r.checked }} looked up before the time limit){% endif %}.</p>
+{% if r.registered %}
+<div class="table-wrap section">
+    <table class="table table--stack table--list">
+        <thead><tr><th scope="col" class="cell-fill">Domain</th><th scope="col">Trick</th><th scope="col">Risk</th><th scope="col"><span class="visually-hidden">Check</span></th></tr></thead>
+        <tbody>
+        {% for row in r.registered %}
+        <tr><th scope="row" class="cell-fill"><span class="mono">{{ row.domain }}</span><small>{% if row.listed %}On {{ row.listed }} · {% endif %}{% if row.address_model is not none %}address model {{ '%.0f'|format(row.address_model * 100) }}%{% endif %}</small></th>
+            <td class="nowrap">{{ row.technique }}</td>
+            <td>{{ ui.level_badge(row.risk, {'high': 'High', 'elevated': 'Watch', 'low': 'Low'}[row.risk]) }}</td>
+            <td><form action="{{ url_for('check') }}#result" method="post">{{ ui.csrf() }}<input type="hidden" name="url" value="https://{{ row.domain }}/">{{ ui.submit('Check', 'Checking…', 'secondary button--small') }}</form></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="caveat">Registered does not mean malicious: some look-alikes are parked, owned by the brand itself, or unrelated businesses. Use Check to open one, and report confirmed fakes to the registrar.</p>
+{% else %}<div class="empty empty--soft"><p><strong>No look-alikes registered</strong></p><p>None of the variations exist right now.</p></div>{% endif %}
+{% endif %}
+{% endblock %}

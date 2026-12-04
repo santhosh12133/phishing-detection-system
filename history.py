@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent
 KINDS = {
     "link": "Link check",
+    "email": "Email check",
     "full": "Combined scan",
     "url": "URL check",
     "live": "Live website analysis",
@@ -83,6 +84,13 @@ def _connect() -> Iterator[sqlite3.Connection]:
                         )"""
                     )
                     connection.execute("CREATE INDEX IF NOT EXISTS scans_created ON scans (created_at)")
+                    connection.execute(
+                        """CREATE TABLE IF NOT EXISTS feedback (
+                            scan_id TEXT PRIMARY KEY,
+                            verdict TEXT NOT NULL,
+                            created_at TEXT NOT NULL
+                        )"""
+                    )
                     connection.commit()
                     _initialized.add(key)
         yield connection
@@ -145,11 +153,42 @@ def record(kind: str, source: str, inputs: Dict, summary: Dict, details: Optiona
             days = _retention_days()
             if days:
                 cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+                connection.execute("DELETE FROM feedback WHERE scan_id IN (SELECT id FROM scans WHERE created_at < ?)", (cutoff,))
                 connection.execute("DELETE FROM scans WHERE created_at < ?", (cutoff,))
     except (sqlite3.Error, OSError) as error:
         logger.warning("Could not save the scan to history: %s", error)
         return None
     return scan_id
+
+
+_SELECT = "SELECT scans.*, feedback.verdict AS feedback FROM scans LEFT JOIN feedback ON feedback.scan_id = scans.id"
+FEEDBACK_VALUES = ("correct", "wrong")
+
+
+def set_feedback(scan_id: str, verdict: str) -> bool:
+    """Record whether the user thinks the result was right. Returns False for an unknown scan."""
+    if verdict not in FEEDBACK_VALUES:
+        return False
+    try:
+        with _connect() as connection:
+            if connection.execute("SELECT 1 FROM scans WHERE id = ?", (scan_id,)).fetchone() is None:
+                return False
+            connection.execute("INSERT OR REPLACE INTO feedback VALUES (?, ?, ?)",
+                               (scan_id, verdict, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+    except (sqlite3.Error, OSError):
+        return False
+    return True
+
+
+def feedback_counts() -> Dict[str, int]:
+    try:
+        with _connect() as connection:
+            rows = connection.execute("SELECT verdict, COUNT(*) FROM feedback GROUP BY verdict").fetchall()
+    except (sqlite3.Error, OSError):
+        return {"correct": 0, "wrong": 0}
+    counts = {"correct": 0, "wrong": 0}
+    counts.update({verdict: count for verdict, count in rows if verdict in counts})
+    return counts
 
 
 def _row_to_dict(row: sqlite3.Row, full: bool) -> Dict:
@@ -162,6 +201,7 @@ def _row_to_dict(row: sqlite3.Row, full: bool) -> Dict:
         "target": row["target"],
         "level": row["level"],
         "label": row["label"],
+        "feedback": row["feedback"] if "feedback" in row.keys() else None,
     }
     try:
         item["score"] = json.loads(row["summary"]).get("score")
@@ -179,7 +219,7 @@ def get(scan_id: str) -> Optional[Dict]:
         return None
     try:
         with _connect() as connection:
-            row = connection.execute("SELECT * FROM scans WHERE id = ?", (scan_id,)).fetchone()
+            row = connection.execute(_SELECT + " WHERE id = ?", (scan_id,)).fetchone()
     except (sqlite3.Error, OSError):
         return None
     return _row_to_dict(row, full=True) if row else None
@@ -204,7 +244,7 @@ def search(kind: str = "", level: str = "", query: str = "", limit: int = 50, of
         with _connect() as connection:
             total = connection.execute("SELECT COUNT(*) FROM scans " + where, params).fetchone()[0]
             rows = connection.execute(
-                "SELECT * FROM scans " + where + " ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?",
+                _SELECT + " " + where + " ORDER BY created_at DESC, scans.rowid DESC LIMIT ? OFFSET ?",
                 params + [limit, offset],
             ).fetchall()
     except (sqlite3.Error, OSError):
@@ -263,7 +303,7 @@ def export_rows(limit: int = 5000) -> List[Dict]:
     try:
         with _connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM scans ORDER BY created_at DESC, rowid DESC LIMIT ?", (max(1, min(limit, 20000)),)
+                _SELECT + " ORDER BY created_at DESC, scans.rowid DESC LIMIT ?", (max(1, min(limit, 20000)),)
             ).fetchall()
     except (sqlite3.Error, OSError):
         return []
@@ -273,6 +313,7 @@ def export_rows(limit: int = 5000) -> List[Dict]:
 def delete(scan_id: str) -> bool:
     try:
         with _connect() as connection:
+            connection.execute("DELETE FROM feedback WHERE scan_id = ?", (scan_id,))
             return connection.execute("DELETE FROM scans WHERE id = ?", (scan_id,)).rowcount > 0
     except (sqlite3.Error, OSError):
         return False
@@ -281,6 +322,7 @@ def delete(scan_id: str) -> bool:
 def clear() -> int:
     try:
         with _connect() as connection:
+            connection.execute("DELETE FROM feedback")
             return connection.execute("DELETE FROM scans").rowcount
     except (sqlite3.Error, OSError):
         return 0

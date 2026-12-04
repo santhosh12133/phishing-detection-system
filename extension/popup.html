@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Phishing Detection</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <h1>Is this link safe?</h1>
+  <form id="form">
+    <input id="url" type="text" placeholder="Paste a link" autocomplete="off" spellcheck="false">
+    <button type="submit">Check</button>
+  </form>
+  <button id="page" class="secondary" type="button">Check this page</button>
+  <div id="result" hidden></div>
+  <p class="foot"><a href="#" id="options">Settings</a></p>
+  <script src="api.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Check an email{% endblock %}
+{% block content_class %} app-content--check{% endblock %}
+{% block content %}
+<header class="check-hero"><h1>Is this email phishing?</h1></header>
+{{ ui.mode_switch('email') }}
+
+<form class="check-form" action="{{ url_for('email_page') }}#result" method="post" enctype="multipart/form-data" novalidate>
+    {{ ui.csrf() }}
+    <label class="drop" for="eml">
+        {{ ui.icon('mail', 22) }}
+        <span class="drop__title">Choose the email file (.eml)</span>
+        <span class="drop__hint">Gmail: open the email › ⋮ › Download message. Outlook: File › Save as. Up to 10 MB.</span>
+        <input class="drop__input" id="eml" name="eml" type="file" accept=".eml,message/rfc822,text/plain"{% if email_error %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
+        <span class="drop__file" data-file-name></span>
+    </label>
+    <details class="paste-source">
+        <summary>Or paste the email's original source</summary>
+        <textarea class="check-form__textarea" name="source" rows="6" placeholder="Gmail: ⋮ › Show original › Copy to clipboard"></textarea>
+    </details>
+    {% if email_error %}<p class="check-form__error" id="email-error" role="alert">{{ ui.icon('alert', 16) }} {{ email_error }}</p>{% endif %}
+    <div class="check-form__actions">{{ ui.submit('Check email', 'Checking…') }}</div>
+</form>
+
+{% if result %}
+{% set r = result %}
+<section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
+    {{ ui.score_card(r.level, r.score, r.label, r.headline, r.advice) }}
+
+    <section class="compare" aria-labelledby="sender-title">
+        <h2 id="sender-title" class="compare__title">Who sent it</h2>
+        <div class="compare__grid">
+            <div class="compare__side">
+                <p class="compare__eyebrow">From</p>
+                <p class="compare__domain">{{ r.from_address or 'unknown' }}</p>
+                {% if r.from_name %}<p class="compare__title-text">Shown as “{{ r.from_name }}”</p>{% endif %}
+                {% if r.reply_to %}<p class="small">Replies go to <span class="mono">{{ r.reply_to|join(', ') }}</span></p>{% endif %}
+                <p class="small muted">Subject: {{ r.subject or '(none)' }}</p>
+            </div>
+            <div class="compare__side">
+                <p class="compare__eyebrow">Sender checks</p>
+                {% if r.auth %}
+                <dl class="mini-facts">
+                    {% for method, label in (('spf', 'SPF'), ('dkim', 'DKIM'), ('dmarc', 'DMARC')) %}
+                    {% set value = r.auth.get(method) %}
+                    <dt>{{ label }}</dt><dd>{% if value == 'pass' %}{{ ui.icon('check', 14) }} Passed{% elif value in ('fail', 'softfail') %}<span class="text-high">Failed</span>{% else %}<span class="muted">{{ value or 'Not recorded' }}</span>{% endif %}</dd>
+                    {% endfor %}
+                </dl>
+                {% else %}<p class="small muted">{{ r.auth_note }}</p>{% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="block" aria-labelledby="why-title">
+        <div class="block__title"><h2 id="why-title">{{ 'Why we flagged it' if r.signals else 'What we checked' }}</h2>{% if r.signals %}<p>{{ r.signals|length }} warning sign{{ '' if r.signals|length == 1 else 's' }}</p>{% endif %}</div>
+        {% if r.signals %}{{ ui.reason_list(r.signals) }}{% else %}<p class="muted">No warning signs in the sender, wording, links or attachments.</p>{% endif %}
+    </section>
+    {% if r.good_signs %}<section class="block"><div class="block__title"><h2>Good signs</h2></div>{{ ui.good_list(r.good_signs) }}</section>{% endif %}
+
+    {% if r.links %}
+    <section class="block" aria-labelledby="links-title">
+        <div class="block__title"><h2 id="links-title">Links in the email</h2><p>{{ r.links|length }} checked</p></div>
+        <ul class="link-list">
+            {% for link in r.links %}
+            <li>
+                <span class="link-list__main"><span class="url">{{ link.url[:140] }}</span>{% if link.shown_as %}<span class="small text-high">Shown as {{ link.shown_as }}</span>{% elif link.reason and link.level != 'low' %}<span class="small muted">{{ link.reason }}</span>{% endif %}</span>
+                {{ ui.level_badge(link.level) }}
+                <form action="{{ url_for('check') }}#result" method="post">{{ ui.csrf() }}<input type="hidden" name="url" value="{{ link.url }}">{{ ui.submit('Open and check', 'Checking…', 'secondary button--small') }}</form>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+    {% if r.attachments %}
+    <section class="block"><div class="block__title"><h2>Attachments</h2></div>
+        <ul class="link-list">{% for item in r.attachments %}<li><span class="mono">{{ item.name }}</span>{% if item.risk %}<span class="small text-high">{{ item.risk|capitalize }}</span>{% else %}<span class="small muted">No known risk for this file type</span>{% endif %}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {{ ui.feedback(scan_id) }}
+</section>
+{% endif %}
+{% endblock %}

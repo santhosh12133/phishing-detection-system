@@ -33,6 +33,8 @@
         {% endif %}
     </section>
 
+    {{ ui.feedback(scan.id, scan.feedback) }}
+
     <details class="confirm">
         <summary class="link-button link-button--danger small">Delete this record…</summary>
         <form class="confirm__body" method="post" action="{{ url_for('history_delete', scan_id=scan.id) }}">

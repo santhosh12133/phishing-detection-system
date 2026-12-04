@@ -362,8 +362,13 @@ def _failing_fetch(error: Exception) -> Callable:
     return fetch
 
 
-def check_link(url: str, now: Optional[datetime] = None, use_feeds: bool = True) -> Dict[str, object]:
-    """Check one link end to end. Raises LinkCheckError for input that is not a link."""
+def check_link(url: str, now: Optional[datetime] = None, use_feeds: bool = True,
+               open_page: bool = True) -> Dict[str, object]:
+    """Check one link end to end. Raises LinkCheckError for input that is not a link.
+
+    open_page=False judges the address only (no page, logo or WHOIS): about a millisecond, used
+    for the many links in an email or a bulk check.
+    """
     now = now or datetime.now(timezone.utc)
     url = (url or "").strip()
     if not url:
@@ -389,17 +394,19 @@ def check_link(url: str, now: Optional[datetime] = None, use_feeds: bool = True)
             return None
 
     live, fetch_error = None, None
-    try:
-        live = live_analysis.analyze_live_website(url, page_hook=page_hook)
-    except live_analysis.LiveAnalysisError as error:
-        fetch_error = error
+    if open_page:
+        try:
+            live = live_analysis.analyze_live_website(url, page_hook=page_hook)
+        except live_analysis.LiveAnalysisError as error:
+            fetch_error = error
 
     extraction = captured.get("extraction")
     prediction = live.get("url_model") if live else None
     if extraction is None:
         try:
-            error = fetch_error or live_analysis.LiveAnalysisError("The page could not be read.", 502)
-            extraction = FeatureExtraction(url, fetch=_failing_fetch(error), now=now)
+            error = fetch_error or live_analysis.LiveAnalysisError("The page was not opened.", 502, "not_opened")
+            extraction = FeatureExtraction(url, fetch=_failing_fetch(error), now=now,
+                                           whois=None if open_page else (lambda _domain: None))
         except URLFeatureError as error:
             raise LinkCheckError(str(error)) from error
     if prediction is None:
@@ -409,7 +416,9 @@ def check_link(url: str, now: Optional[datetime] = None, use_feeds: bool = True)
             logger.exception("URL model failed during the link check")
             prediction = None
 
-    return _judge(url, extraction, live, fetch_error, prediction, now, use_feeds)
+    result = _judge(url, extraction, live, fetch_error, prediction, now, use_feeds)
+    result["page_opened_requested"] = open_page
+    return result
 
 
 def _judge(url, extraction, live, fetch_error, prediction, now, use_feeds=True) -> Dict[str, object]:

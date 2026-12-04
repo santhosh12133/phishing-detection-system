@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Bulk check{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header__text"><h1>Bulk check</h1><p>Check many links at once and download the results as a spreadsheet.</p></div></header>
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('bulk') }}" method="post" enctype="multipart/form-data" novalidate>
+        {{ ui.csrf() }}
+        {% if bulk_error %}{{ ui.notice('error', bulk_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="links">Links</label>
+            <textarea class="textarea input--mono" id="links" name="links" rows="8" placeholder="One link per line">{{ text }}</textarea>
+        </div>
+        <div class="field">
+            <label class="field__label" for="file">Or a CSV file <span class="optional">(a column named url, or links anywhere)</span></label>
+            <input class="file-input" id="file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain">
+        </div>
+        <fieldset class="choice">
+            <legend class="field__label">Mode</legend>
+            <label><input type="radio" name="mode" value="quick" checked> <strong>Quick</strong> <span class="muted">· address checks, up to 1,000 links, seconds</span></label>
+            <label><input type="radio" name="mode" value="full"> <strong>Full</strong> <span class="muted">· also opens every page, up to 100 links, a few minutes</span></label>
+        </fieldset>
+        <div class="form__actions">{{ ui.submit('Check links', 'Starting…') }}</div>
+    </form>
+</section>
+{% endblock %}

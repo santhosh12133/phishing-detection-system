@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Extension and bot{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header__text"><h1>Extension and bot</h1><p>Check links where people meet them: in the browser and in Telegram.</p></div></header>
+{% if message %}<div class="stack">{{ ui.notice(message[0], message[1]) }}</div>{% endif %}
+<div class="columns section">
+    <section class="stack" aria-labelledby="ext-title">
+        <h2 id="ext-title">Chrome extension</h2>
+        <p class="muted">Right-click any link › <strong>Check this link for phishing</strong>, or open the extension to check the page you are on.</p>
+        <ol class="steps-list">
+            <li><a class="button button--primary button--small" href="{{ url_for('extension_zip') }}">{{ ui.icon('download', 14) }}Download the extension</a> and unzip it.</li>
+            <li>Open <span class="mono">chrome://extensions</span>, switch on <strong>Developer mode</strong>, press <strong>Load unpacked</strong> and choose the unzipped folder.</li>
+            <li>In the extension's <strong>Settings</strong>, enter <span class="mono">{{ base_url }}</span> and an API key.</li>
+        </ol>
+        {% if not api_enabled %}{{ ui.notice('warning', 'The API is switched off on this server, so the extension cannot connect yet. Set PHISHING_API_KEYS (see the API page) to create a key.') }}
+        {% else %}{{ ui.notice('success', 'The API is on. Use one of the keys in PHISHING_API_KEYS.') }}{% endif %}
+    </section>
+    <section class="stack" aria-labelledby="bot-title">
+        <h2 id="bot-title">Telegram bot</h2>
+        <p class="muted">People forward a suspicious message or link to the bot and get the verdict back in seconds.</p>
+        <ol class="steps-list">
+            <li>In Telegram, message <span class="mono">@BotFather</span>, send <span class="mono">/newbot</span> and copy the token.</li>
+            <li>On the server, set <span class="mono">TELEGRAM_BOT_TOKEN</span> to the token and <span class="mono">TELEGRAM_WEBHOOK_SECRET</span> to a long random text, then redeploy.</li>
+            <li>Come back here and press <strong>Connect bot</strong>.</li>
+        </ol>
+        {% if telegram %}
+        <form method="post" action="{{ url_for('integrations') }}">{{ ui.csrf() }}{{ ui.submit('Connect bot', 'Connecting…') }}</form>
+        {% else %}{{ ui.notice('info', 'Not set up on this server yet: TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are not set.') }}{% endif %}
+    </section>
+</div>
+{% endblock %}

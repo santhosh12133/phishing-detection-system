@@ -90,6 +90,14 @@
       });
     });
 
+    // Upload boxes: show the chosen file's name.
+    document.querySelectorAll(".drop__input").forEach(function (input) {
+      var label = input.parentElement.querySelector("[data-file-name]");
+      input.addEventListener("change", function () {
+        if (label) { label.textContent = input.files && input.files[0] ? input.files[0].name : ""; }
+      });
+    });
+
     // Show stored UTC times in the reader's local time zone.
     var formatter;
     try {

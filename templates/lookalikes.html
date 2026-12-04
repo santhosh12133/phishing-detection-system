@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Look-alike domains{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header__text"><h1>Look-alike domains</h1><p>Find registered domains that imitate yours, such as typos, swapped letters, extra words and other endings.</p></div></header>
+<section class="panel">
+    <form class="panel__body form" action="{{ url_for('lookalikes_page') }}" method="post" novalidate>
+        {{ ui.csrf() }}
+        {% if lookalike_error %}{{ ui.notice('error', lookalike_error) }}{% endif %}
+        <div class="field">
+            <label class="field__label" for="domain">Your domain</label>
+            <div class="input-row"><input class="input input--mono" id="domain" name="domain" value="{{ domain }}" placeholder="mybank.com" autocomplete="off" spellcheck="false" required>
+            {{ ui.submit('Find look-alikes', 'Starting…') }}</div>
+            <p class="field__hint">Checks several hundred variations. Takes up to a minute.</p>
+        </div>
+    </form>
+</section>
+{% endblock %}

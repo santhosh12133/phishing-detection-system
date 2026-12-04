@@ -31,6 +31,7 @@
 {% if result %}
 <section class="result stack-lg" id="result" tabindex="-1" aria-label="Result">
     {{ ui.link_result(result) }}
+    {{ ui.feedback(scan_id, None, url_for('history_detail', scan_id=scan_id) if scan_id else None) }}
     <div class="result-actions no-print">
         <a class="button button--primary" href="{{ url_for('first') }}">{{ ui.icon('link', 16) }}Check another link</a>
         <button class="button button--secondary" type="button" data-copy-text="{{ result.label }} ({{ result.score }}/100): {{ result.url }}&#10;{{ result.headline }}&#10;{% for item in result.signals[:5] %}- {{ item.text }}&#10;{% endfor %}{{ result.advice }}" hidden>{{ ui.icon('copy', 16) }}<span data-copy-label>Copy result</span></button>

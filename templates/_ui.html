@@ -17,6 +17,9 @@
 {%- elif name == 'file' -%}<path d="M7 3h7l5 5v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
 {%- elif name == 'download' -%}<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>
 {%- elif name == 'chevron' -%}<path d="M9 6l6 6-6 6"/>
+{%- elif name == 'qr' -%}<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>
+{%- elif name == 'mail' -%}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
+{%- elif name == 'upload' -%}<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>
 {%- elif name == 'globe' -%}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>
 {%- endif -%}
 </svg>
@@ -85,9 +88,27 @@
 
 {% macro mode_switch(active) -%}
 <nav class="mode-switch" aria-label="What to check">
-    <a class="mode-switch__item" href="{{ url_for('first') }}"{% if active == 'link' %} aria-current="page"{% endif %}>{{ icon('link', 16) }}Check a link</a>
-    <a class="mode-switch__item" href="{{ url_for('text_analysis') }}"{% if active == 'message' %} aria-current="page"{% endif %}>{{ icon('message', 16) }}Check a message</a>
+    <a class="mode-switch__item" href="{{ url_for('first') }}"{% if active == 'link' %} aria-current="page"{% endif %}>{{ icon('link', 16) }}Link</a>
+    <a class="mode-switch__item" href="{{ url_for('text_analysis') }}"{% if active == 'message' %} aria-current="page"{% endif %}>{{ icon('message', 16) }}Message</a>
+    <a class="mode-switch__item" href="{{ url_for('qr') }}"{% if active == 'qr' %} aria-current="page"{% endif %}>{{ icon('qr', 16) }}QR code</a>
+    <a class="mode-switch__item" href="{{ url_for('email_page') }}"{% if active == 'email' %} aria-current="page"{% endif %}>{{ icon('mail', 16) }}Email</a>
 </nav>
+{%- endmacro %}
+
+{% macro feedback(scan_id, current=None, next_url=None) -%}
+{% if scan_id %}
+<form class="feedback no-print" id="feedback" method="post" action="{{ url_for('history_feedback', scan_id=scan_id) }}">
+    {{ csrf() }}
+    <input type="hidden" name="next" value="{{ next_url or url_for('history_detail', scan_id=scan_id) }}">
+    {% if current %}
+    <p class="feedback__thanks">{{ icon('check', 15) }} Thanks: you marked this result as {{ 'right' if current == 'correct' else 'wrong' }}. Your answer helps improve the checks.</p>
+    {% else %}
+    <span class="feedback__question">Was this result right?</span>
+    <button class="button button--secondary button--small" type="submit" name="verdict" value="correct">Yes</button>
+    <button class="button button--secondary button--small" type="submit" name="verdict" value="wrong">No</button>
+    {% endif %}
+</form>
+{% endif %}
 {%- endmacro %}
 
 {% macro score_card(level, score, label, headline, advice) -%}

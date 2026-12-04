@@ -10,6 +10,20 @@ Sign in and paste a link into the box on the home page. That's it. The **link ch
 4. adds address warning signs (look-alike spellings such as `paypa1.com`, brand names on the wrong domain, risky endings such as `.xyz`, free hosting, new domains from WHOIS, hidden redirects, emails in the link, hacked-site folders), page warning signs (password or card forms, where they send data, pressure wording) and the Gradient Boosting model;
 5. gives **one verdict and a 0–100 risk score**: **Looks safe 0–29 · Suspicious 30–59 · Phishing 60–100**, with every reason and its points, and good signs.
 
+## More ways to check
+
+| Feature | Where | What it does |
+|---|---|---|
+| **QR code check** | Check a QR code (`/qr`) | Reads the QR code in a photo or screenshot (OpenCV). A link gets the full link check; a **UPI payment QR** is explained in plain words (who you would pay, how much) with a warning about "scan to receive money" scams. |
+| **Email check** | Check an email (`/email`) | Upload a `.eml` file or paste the original source. Checks SPF, DKIM and DMARC, Reply-To and Return-Path, brand names in the sender name, look-alike sender domains, wording, every link (including links that show one site and go to another) and attachments (HTML, scripts, double extensions). |
+| **Was this right?** | Every result | Yes/No feedback stored with the scan, shown in History and exported in the CSV, ready for retraining. |
+| **Bulk check** | For teams › Bulk check (`/bulk`) | Paste links or upload a CSV. Quick mode: up to 1,000 links by address in seconds. Full mode: up to 100 links with every page opened. Results as a table and a CSV download. |
+| **Look-alike domains** | For teams › Look-alike domains (`/lookalikes`) | Enter your domain; about 160-900 variations (typos, swapped or look-alike letters, extra words, other endings) are looked up in DNS, and the registered ones are scored. |
+| **Chrome extension** | For teams › Extension and bot | Right-click any link › *Check this link for phishing*, or check the current page from the toolbar. Uses `POST /api/v1/check` with an API key (`extension/`, downloadable as a zip). |
+| **Telegram bot** | For teams › Extension and bot | Forward a message or link to the bot and get the verdict. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, then press *Connect bot*. |
+| **Known-bad lists** | Every link check | Phishing.Database, OpenPhish and URLhaus, refreshed every 6 hours (`THREAT_FEEDS=0` to switch off). |
+| **Accuracy test** | Reference › Accuracy test (`/evaluation`) | Runs the full live check on 100-600 held-out links on the server and reports the results. |
+
 ## Accuracy of the link check (10,000 real links)
 
 `evaluate_links.py` measures the link check on a labelled list. The shipped test set

@@ -1,0 +1,21 @@
+Authentication-Results: mx.google.com; spf=softfail smtp.mailfrom=paypa1-help.top; dkim=none; dmarc=fail header.from=paypa1-help.top
+Return-Path: <bounce@mailer-x.ru>
+From: "PayPal Service" <service@paypa1-help.top>
+Reply-To: resolution-team@protonmail.com
+To: customer@example.com
+Subject: Your account has been limited
+Date: Thu, 3 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Dear Customer,</p><p>Your account has been limited. Verify your account within 24 hours or your account will be suspended.</p>
+<p><a href="https://paypal-secure-login.xyz/signin?email=customer@example.com">https://www.paypal.com/resolution</a></p></body></html>
+--b1
+Content-Type: text/html; name="Invoice.pdf.html"
+Content-Disposition: attachment; filename="Invoice.pdf.html"
+
+<html><form action="https://collect.example.ru"><input type=password></form></html>
+--b1--

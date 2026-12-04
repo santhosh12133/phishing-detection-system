@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Phishing Detection",
+  "version": "1.0.0",
+  "description": "Check a link or the current page for phishing with your Phishing Detection server.",
+  "action": { "default_popup": "popup.html", "default_title": "Check for phishing" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["contextMenus", "storage", "activeTab", "notifications"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "options_page": "options.html",
+  "icons": { "128": "icon128.png" }
+}
