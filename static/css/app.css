@@ -584,3 +584,5 @@ main:focus { outline: none; }
 [tabindex="-1"]:focus { outline: none; }
 .quiet-link { color: var(--text-secondary); text-decoration: none; }
 .quiet-link:hover { color: var(--link); text-decoration: underline; }
+.form-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.select--auto { width: auto; }

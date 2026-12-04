@@ -4,6 +4,7 @@ import os
 import tempfile
 
 os.environ.setdefault("URL_CHECK_WHOIS", "0")
+os.environ["THREAT_FEEDS"] = "0"  # never download lists in tests
 # Keep test scans out of the real history database.
 os.environ["PHISHING_APP_DB"] = os.path.join(tempfile.mkdtemp(prefix="phishing-tests-"), "scans.db")
 

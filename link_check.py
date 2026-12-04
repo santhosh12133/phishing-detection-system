@@ -29,6 +29,7 @@ from PIL import Image, UnidentifiedImageError
 
 import address_model
 import brands
+import threat_feeds
 import live_analysis
 import scanner
 from feature import FeatureExtraction, URLFeatureError, _host_is_ip, registered_domain
@@ -208,6 +209,28 @@ def _official_icon_bytes(brand: brands.Brand) -> Optional[bytes]:
     return body
 
 
+_warm_pid: Optional[int] = None
+
+
+def warm_official_icons() -> None:
+    """Download every brand's official logo once, in the background, so checks never wait for it."""
+    global _warm_pid
+    import os
+
+    if _warm_pid == os.getpid() or os.environ.get("THREAT_FEEDS", "1") == "0":
+        return  # tests and offline runs (THREAT_FEEDS=0) make no network requests
+    _warm_pid = os.getpid()
+
+    def run():
+        for brand in brands.BRANDS:
+            try:
+                _official_icon_bytes(brand)
+            except Exception:
+                logger.debug("Could not pre-load the %s logo", brand.name, exc_info=True)
+
+    threading.Thread(target=run, name="logo-warmup", daemon=True).start()
+
+
 def _data_uri(body: bytes) -> Optional[str]:
     try:
         with Image.open(io.BytesIO(body)) as image:
@@ -339,7 +362,7 @@ def _failing_fetch(error: Exception) -> Callable:
     return fetch
 
 
-def check_link(url: str, now: Optional[datetime] = None) -> Dict[str, object]:
+def check_link(url: str, now: Optional[datetime] = None, use_feeds: bool = True) -> Dict[str, object]:
     """Check one link end to end. Raises LinkCheckError for input that is not a link."""
     now = now or datetime.now(timezone.utc)
     url = (url or "").strip()
@@ -352,6 +375,8 @@ def check_link(url: str, now: Optional[datetime] = None) -> Dict[str, object]:
     except URLFeatureError as error:
         raise LinkCheckError(str(error)) from error
 
+    warm_official_icons()
+    threat_feeds.start()
     captured: Dict[str, object] = {}
 
     def page_hook(submitted_url, page):
@@ -384,10 +409,10 @@ def check_link(url: str, now: Optional[datetime] = None) -> Dict[str, object]:
             logger.exception("URL model failed during the link check")
             prediction = None
 
-    return _judge(url, extraction, live, fetch_error, prediction, now)
+    return _judge(url, extraction, live, fetch_error, prediction, now, use_feeds)
 
 
-def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, object]:
+def _judge(url, extraction, live, fetch_error, prediction, now, use_feeds=True) -> Dict[str, object]:
     signals: List[Dict] = []
     good: List[str] = []
 
@@ -668,6 +693,24 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
                     "Our machine-learning model rates the site {:.0f}% likely to be phishing.".format(probability * 100),
                     points, "danger" if probability >= 0.8 else "warning", "model")
 
+    # ------------------------------------------------------------------ known-bad lists
+    listed = None
+    if use_feeds:
+        established = bool(official or popular or owner is not None)
+        try:
+            listed = (threat_feeds.lookup(final_url, final_host, established)
+                      or threat_feeds.lookup(extraction.url, extraction.host,
+                                             bool(brands.owner_of(extraction.domain)) or brands.is_popular(
+                                                 extraction.host, extraction.domain)))
+        except Exception:
+            logger.exception("Threat feed lookup failed")
+        if listed:
+            what = "malware links" if listed["feed"] == "URLhaus" else "phishing sites"
+            where = "This link" if listed["match"] == "link" else "This website"
+            _signal(signals, "known_bad",
+                    "{} is on {}, a public list of reported {}.".format(where, listed["feed"], what),
+                    70, "danger", "address")
+
     # ------------------------------------------------------------------ address model
     # Trained on 400,000 real links. Established sites (official brand domains, the 100,000 most
     # visited sites) are not scored by it: a login path there is normal.
@@ -729,7 +772,14 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
     signals.sort(key=lambda item: (item["severity"] != "danger", -item["points"]))
 
     impersonated = claimed if any(item["key"] == "impersonation" for item in signals) else None
+    if listed and impersonated is None:
+        headline_override = "This link is on a public list of reported {}.".format(
+            "malware links" if listed["feed"] == "URLhaus" else "phishing sites")
+    else:
+        headline_override = None
     headline, advice = _explain(level, signals, impersonated, official and brand, fetch_error)
+    if headline_override:
+        headline = headline_override
     return {
         "url": extraction.url,
         "final_url": final_url,
@@ -767,6 +817,7 @@ def _judge(url, extraction, live, fetch_error, prediction, now) -> Dict[str, obj
         "good_signs": good,
         "model": model,
         "address_model": None if address_probability is None else round(address_probability, 4),
+        "listed": listed,
         "checked_at": now.isoformat(timespec="seconds"),
     }
 

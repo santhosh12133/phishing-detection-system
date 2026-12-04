@@ -1,0 +1,195 @@
+"""Public lists of known phishing and malware links, refreshed in the background.
+
+Sources (free, no API key):
+  Phishing.Database  active phishing domains   github.com/mitchellkrogza/Phishing.Database
+  OpenPhish          community phishing feed   openphish.com
+  URLhaus            online malware links      urlhaus.abuse.ch
+
+A link whose exact address, or whose host, is on a list is reported with the list's name. Hosts
+are stored as 8-byte hashes in a sorted array (about 4 MB for 500,000 hosts), so the lists fit on
+a 512 MB server.
+
+Settings: THREAT_FEEDS=0 switches the lists off; THREAT_FEEDS_REFRESH_HOURS (default 6).
+The download starts on first use in each worker process, never blocks a check, and a failed
+download keeps the previous copy.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import re
+import threading
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Optional, Tuple
+from urllib.parse import urlsplit
+
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+FEEDS: Tuple[Tuple[str, str, str], ...] = (
+    # (name, url, kind) - kind "hosts": one host per line; "urls": one link per line
+    ("Phishing.Database", "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/"
+                          "phishing-domains-ACTIVE.txt", "hosts"),
+    ("OpenPhish", "https://openphish.com/feed.txt", "urls"),
+    ("URLhaus", "https://urlhaus.abuse.ch/downloads/text_online/", "urls"),
+)
+_MAX_DOWNLOAD_BYTES = 40_000_000
+_TIMEOUT_SECONDS = 60
+
+
+def enabled() -> bool:
+    return os.environ.get("THREAT_FEEDS", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def _refresh_seconds() -> float:
+    try:
+        return max(0.5, float(os.environ.get("THREAT_FEEDS_REFRESH_HOURS", "6"))) * 3600
+    except ValueError:
+        return 6 * 3600
+
+
+def _hash(value: str) -> int:
+    return int.from_bytes(hashlib.blake2b(value.encode("utf-8", "ignore"), digest_size=8).digest(), "big")
+
+
+def normalise_host(host: str) -> str:
+    host = (host or "").strip().lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
+
+def normalise_url(url: str) -> str:
+    """Scheme-less, lower-case host, no trailing slash or fragment: how links are compared."""
+    url = re.sub(r"^[a-z][a-z0-9+.-]*://", "", (url or "").strip(), flags=re.I).split("#", 1)[0]
+    host, _, rest = url.partition("/")
+    return (normalise_host(host) + ("/" + rest if rest else "")).rstrip("/")
+
+
+@dataclass
+class _Lists:
+    hosts: Dict[str, np.ndarray] = field(default_factory=dict)   # feed name -> sorted uint64 host hashes
+    urls: Dict[str, np.ndarray] = field(default_factory=dict)    # feed name -> sorted uint64 link hashes
+    counts: Dict[str, int] = field(default_factory=dict)
+    updated_at: Optional[float] = None
+
+
+_lists = _Lists()
+_lock = threading.Lock()
+_started_pid: Optional[int] = None
+
+
+def _sorted_hashes(values: Iterable[str]) -> np.ndarray:
+    return np.unique(np.fromiter((_hash(value) for value in values if value), dtype=np.uint64))
+
+
+def _contains(array: Optional[np.ndarray], value: str) -> bool:
+    if array is None or not len(array) or not value:
+        return False
+    key = np.uint64(_hash(value))
+    index = int(np.searchsorted(array, key))
+    return index < len(array) and array[index] == key
+
+
+def parse(kind: str, text: str) -> Tuple[List[str], List[str]]:
+    """(hosts, urls) from a feed's text. Comment lines and blanks are skipped."""
+    hosts, urls = [], []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "!")):
+            continue
+        if kind == "hosts":
+            hosts.append(normalise_host(line.split()[0]))
+        else:
+            urls.append(normalise_url(line))
+            try:
+                hosts.append(normalise_host(urlsplit(line if "://" in line else "http://" + line).hostname or ""))
+            except ValueError:
+                continue
+    return hosts, urls
+
+
+def load(name: str, kind: str, text: str) -> int:
+    """Replace one feed's entries. Returns the number of entries kept."""
+    hosts, urls = parse(kind, text)
+    host_array, url_array = _sorted_hashes(hosts), _sorted_hashes(urls)
+    with _lock:
+        if kind == "hosts":
+            _lists.hosts[name] = host_array
+        else:
+            # A link list says that *this link* is bad; its host may be a shared or hacked site,
+            # so hosts from link lists are only used for hosts that are not established sites.
+            _lists.urls[name] = url_array
+            _lists.hosts[name] = host_array
+        _lists.counts[name] = len(hosts if kind == "hosts" else urls)
+        _lists.updated_at = time.time()
+    return _lists.counts[name]
+
+
+def _download(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "PhishingDetection/1.0 (+threat-feed refresh)"})
+    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310 (fixed https URLs)
+        body = response.read(_MAX_DOWNLOAD_BYTES + 1)
+    if len(body) > _MAX_DOWNLOAD_BYTES:
+        raise ValueError("feed larger than the download limit")
+    return body.decode("utf-8", "replace")
+
+
+def refresh_once() -> None:
+    for name, url, kind in FEEDS:
+        try:
+            count = load(name, kind, _download(url))
+            logger.info("Threat feed %s loaded: %d entries", name, count)
+        except Exception as error:  # keep the previous copy
+            logger.warning("Threat feed %s could not be refreshed: %s", name, error)
+
+
+def _loop() -> None:
+    while True:
+        refresh_once()
+        time.sleep(_refresh_seconds())
+
+
+def start() -> None:
+    """Start the refresh thread once per worker process (threads do not survive a fork)."""
+    global _started_pid
+    if not enabled() or _started_pid == os.getpid():
+        return
+    with _lock:
+        if _started_pid == os.getpid():
+            return
+        _started_pid = os.getpid()
+    threading.Thread(target=_loop, name="threat-feeds", daemon=True).start()
+
+
+def lookup(url: str, host: str, host_is_established: bool) -> Optional[Dict[str, str]]:
+    """The first list that reports this link, as {'feed', 'match'}; None when no list does.
+
+    host_is_established: an official brand domain or popular site. For those only an exact link
+    match counts, because one bad page on a big site must not condemn the whole site.
+    """
+    if not enabled():
+        return None
+    start()
+    link = normalise_url(url)
+    plain_host = normalise_host(host)
+    with _lock:
+        url_lists = dict(_lists.urls)
+        host_lists = dict(_lists.hosts)
+    for name, array in url_lists.items():
+        if _contains(array, link):
+            return {"feed": name, "match": "link"}
+    if host_is_established:
+        return None
+    for name, array in host_lists.items():
+        if _contains(array, plain_host):
+            return {"feed": name, "match": "site"}
+    return None
+
+
+def status() -> Dict[str, object]:
+    with _lock:
+        return {"enabled": enabled(), "counts": dict(_lists.counts), "updated_at": _lists.updated_at}

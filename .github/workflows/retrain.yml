@@ -1,0 +1,69 @@
+# Weekly: retrain the address model on the latest public phishing list, test it on both held-out
+# 10,000-link sets, and open a pull request only if it is at least as accurate as the current model.
+name: Retrain address model
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"   # Mondays 02:17 UTC (07:47 IST)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+
+      - name: Download public link lists
+        run: |
+          mkdir -p /tmp/data && cd /tmp/data
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/mitchellkrogza/Phishing.Database phishdb
+          git -C phishdb sparse-checkout set --no-cone /phishing-links-ACTIVE.txt
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/faizann24/Using-machine-learning-to-detect-malicious-URLs urls
+          git -C urls sparse-checkout set --no-cone /data/data.csv
+          git clone -q --depth 1 https://github.com/zer0h/top-1000000-domains top
+
+      - name: Score the current model (baseline)
+        env: { URL_CHECK_WHOIS: "0", THREAT_FEEDS: "0" }
+        run: |
+          python evaluate_links.py test_data/link_check_10k.csv --json /tmp/base_a.json
+          python evaluate_links.py test_data/link_check_10k_b.csv --json /tmp/base_b.json
+
+      - name: Retrain
+        env: { URL_CHECK_WHOIS: "0", THREAT_FEEDS: "0" }
+        run: |
+          python build_site_lists.py --phishing /tmp/data/phishdb/phishing-links-ACTIVE.txt --top-domains /tmp/data/top/top-1000000-domains
+          python train_address_model.py --phishing /tmp/data/phishdb/phishing-links-ACTIVE.txt \
+            --genuine-csv /tmp/data/urls/data/data.csv --top-domains /tmp/data/top/top-1000000-domains \
+            --exclude test_data/link_check_10k.csv --exclude test_data/link_check_10k_b.csv \
+            --platforms model/hosting_platforms.txt
+
+      - name: Test the new model and compare
+        env: { URL_CHECK_WHOIS: "0", THREAT_FEEDS: "0" }
+        run: |
+          python evaluate_links.py test_data/link_check_10k.csv --json /tmp/new_a.json
+          python evaluate_links.py test_data/link_check_10k_b.csv --json /tmp/new_b.json
+          python accuracy_gate.py /tmp/base_a.json /tmp/new_a.json /tmp/base_b.json /tmp/new_b.json
+          python -m pytest -q tests
+
+      - name: Open a pull request with the new model
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: retrain/address-model
+          commit-message: "Weekly retrain of the address model"
+          title: "Weekly retrain of the address model"
+          body: "Retrained on the latest Phishing.Database list. Passed the accuracy gate on both held-out 10,000-link test sets and all tests. Review and merge, then deploy."
+          add-paths: |
+            model/address_model.npz
+            model/address_model_metrics.json
+            model/hosting_platforms.txt
+            model/popular_domains.txt

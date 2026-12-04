@@ -7,6 +7,7 @@
     <title>{% block title %}{% endblock %} · Phishing Detection</title>
     <meta name="color-scheme" content="light">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% block head %}{% endblock %}
     {# Not deferred: it must mark <html> before first paint so the phone menu never flashes open. #}
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </head>
@@ -42,6 +43,7 @@
                 </div>
                 <div class="nav-group">
                     <p class="nav-group__title">Reference</p>
+                    {{ nav_item('evaluation', 'Accuracy test') }}
                     {{ nav_item('performance', 'Performance') }}
                     {{ nav_item('chart', 'Datasets', ('upload', 'preview')) }}
                     {{ nav_item('api_docs', 'API') }}

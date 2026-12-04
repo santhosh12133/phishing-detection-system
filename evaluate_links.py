@@ -59,10 +59,16 @@ def main() -> None:
     parser.add_argument("--strict", action="store_true", help="count Suspicious as a phishing prediction too")
     parser.add_argument("-j", "--jobs", type=int, default=4, help="parallel checks in --live mode")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--feeds", action="store_true", help="also use the known-bad lists (off by default)")
+    parser.add_argument("--json", type=Path, help="also write the headline numbers to this JSON file")
     args = parser.parse_args()
 
     if not args.live:
         os.environ["URL_CHECK_WHOIS"] = "0"
+    if not args.feeds:
+        # The test sets come from Phishing.Database, which is also one of the known-bad lists, so a
+        # fair test of the detection itself leaves the lists out.
+        os.environ["THREAT_FEEDS"] = "0"
     import link_check
     import live_analysis
 
@@ -144,6 +150,18 @@ def main() -> None:
             "{} {}".format(name, count) for name, count in counts.items())))
     if skipped:
         print("Not checked: {}".format(dict(skipped)))
+
+    if args.json:
+        import json
+
+        genuine_total = sum(levels[(False, level)] for level in ("high", "elevated", "low"))
+        phishing_total = sum(levels[(True, level)] for level in ("high", "elevated", "low"))
+        args.json.write_text(json.dumps({
+            "phishing_verdict": round(levels[(True, "high")] / max(1, phishing_total), 4),
+            "phishing_or_suspicious": round((levels[(True, "high")] + levels[(True, "elevated")]) / max(1, phishing_total), 4),
+            "genuine_called_phishing": round(levels[(False, "high")] / max(1, genuine_total), 4),
+            "genuine_called_suspicious": round(levels[(False, "elevated")] / max(1, genuine_total), 4),
+        }, indent=2))
 
     out = args.csv.with_name(args.csv.stem + "-mistakes.csv")
     with out.open("w", newline="", encoding="utf-8") as handle:

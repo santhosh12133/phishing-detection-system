@@ -395,3 +395,31 @@ class LinkCheckAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiveEvaluationTests(unittest.TestCase):
+    def test_summary_and_page(self):
+        import live_eval
+
+        records = [
+            {"url": "a", "phishing": True, "level": "high", "fetched": True, "address_model": 0.99, "page_model": 0.2, "listed": True},
+            {"url": "b", "phishing": True, "level": "low", "fetched": False, "address_model": 0.4, "listed": True},
+            {"url": "c", "phishing": False, "level": "low", "fetched": True, "address_model": 0.1, "page_model": 0.1, "listed": False},
+            {"url": "d", "phishing": False, "level": "invalid"},
+        ]
+        summary = live_eval.summarise(records)
+        self.assertEqual(summary["checked"], 3)
+        self.assertEqual(summary["all"]["phishing_caught"], 0.5)
+        self.assertEqual(summary["with_known_bad_lists"]["phishing_caught"], 1.0)
+        self.assertEqual(summary["address_model_auc"], 1.0)
+        self.assertEqual(len(summary["mistakes"]), 1)
+        self.assertEqual(len(live_eval._sample(100, 1)), 100)
+        self.assertEqual(sum(1 for item in live_eval._sample(100, 1) if item["phishing"]), 50)
+
+        client = prepare_client(app.app)
+        sign_in(client)
+        page = client.get("/evaluation")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Accuracy test", page.data)
+        self.assertEqual(post(client, "/evaluation", {"size": "7"}).status_code, 400)
+        self.assertEqual(client.get("/healthz").get_json()["threat_feeds"]["enabled"], False)

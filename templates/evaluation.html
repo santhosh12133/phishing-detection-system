@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block title %}Accuracy test{% endblock %}
+{% block head %}{% if run.status == 'running' %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+{% block content %}
+{% macro pct(value) -%}{{ '–' if value is none else ('%.1f%%'|format(value * 100)) }}{%- endmacro %}
+<header class="page-header">
+    <div class="page-header__text">
+        <h1>Accuracy test</h1>
+        <p>Runs the full link check, opening every page, on held-out links that the models never saw.</p>
+    </div>
+</header>
+
+<div class="stack-lg">
+    <section class="panel">
+        <form class="panel__body form-inline" method="post" action="{{ url_for('evaluation') }}">
+            {{ ui.csrf() }}
+            <label class="field__label" for="size">Links to test</label>
+            <select class="select select--auto" id="size" name="size">
+                {% for size in sizes %}<option value="{{ size }}"{% if size == 300 %} selected{% endif %}>{{ size }} (half phishing)</option>{% endfor %}
+            </select>
+            <button class="button button--primary" type="submit"{% if run.status == 'running' %} disabled{% endif %}>Run test</button>
+            <span class="small muted">About 2 seconds per link. Known-bad lists:
+                {% if feeds.enabled %}{% for name, count in feeds.counts.items() %}{{ name }} {{ '{:,}'.format(count) }}{% if not loop.last %} · {% endif %}{% else %}loading{% endfor %}{% else %}off{% endif %}</span>
+        </form>
+    </section>
+
+    {% if run.status == 'running' %}
+    <section class="stack-sm" aria-live="polite">
+        <p><strong>Testing…</strong> {{ run.done or 0 }} of {{ run.total or '?' }} links checked. This page refreshes itself.</p>
+        <div class="meter"><span style="width: {{ ((run.done or 0) * 100 / (run.total or 1))|round|int }}%"></span></div>
+    </section>
+    {% elif run.status == 'finished' %}
+    {% set r = run.result %}
+    <section class="stack">
+        <h2>Result: {{ r.checked }} links{% if r.finished_at %} · <span class="muted small">{{ ui.local_time(r.finished_at) }} · {{ r.seconds }} s</span>{% endif %}</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Group</th><th scope="col" class="num">Phishing marked Phishing</th><th scope="col" class="num">…or Suspicious</th><th scope="col" class="num">Genuine marked Phishing</th><th scope="col" class="num">Genuine marked Suspicious</th></tr></thead>
+                <tbody>
+                {% for key, label in (('all', 'Full check (lists not used)'), ('with_known_bad_lists', 'Full check + known-bad lists'), ('pages_opened', 'Pages that opened'), ('pages_not_opened', 'Pages that did not open')) %}
+                {% set g = r[key] %}
+                <tr><th scope="row">{{ label }} <small>{{ g.phishing }} phishing · {{ g.genuine }} genuine</small></th>
+                    <td class="num">{{ pct(g.phishing_caught) }}</td><td class="num">{{ pct(g.phishing_caught_incl_suspicious) }}</td>
+                    <td class="num">{{ pct(g.genuine_called_phishing) }}</td><td class="num">{{ pct(g.genuine_called_suspicious) }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <dl class="facts">
+            <dt>Pages opened</dt><dd>{{ pct(r.opened_share.phishing) }} of phishing links (many are already taken down) · {{ pct(r.opened_share.genuine) }} of genuine links</dd>
+            <dt>Address model AUC</dt><dd>{{ r.address_model_auc if r.address_model_auc is not none else '–' }}</dd>
+            <dt>Page-structure model AUC</dt><dd>{{ r.page_model_auc_on_opened_pages if r.page_model_auc_on_opened_pages is not none else '–' }} <span class="muted small">(old UCI model, on pages that opened; 0.5 = no better than chance)</span></dd>
+        </dl>
+        <p class="caveat">The phishing links come from Phishing.Database, which is also one of the known-bad lists, so the first row leaves the lists out to measure the detection itself.</p>
+        {% if r.mistakes %}
+        <details class="disclosure disclosure--flush">
+            <summary>Mistakes ({{ r.mistakes|length }})</summary>
+            <div class="disclosure__body"><div class="table-wrap"><table class="table table--dataset">
+                <thead><tr><th>Link</th><th>Truth</th><th>Verdict</th><th class="num">Score</th><th>Signals</th></tr></thead>
+                <tbody>{% for m in r.mistakes %}<tr><td class="mono">{{ m.url[:90] }}</td><td>{{ m.truth }}</td><td>{{ ui.level_badge(m.level) }}</td><td class="num">{{ m.score }}</td><td class="small">{{ m.signals|join(', ') }}</td></tr>{% endfor %}</tbody>
+            </table></div></div>
+        </details>
+        {% endif %}
+    </section>
+    {% else %}
+    <div class="empty empty--soft"><p><strong>No test run yet</strong></p><p>Choose how many links to test and press Run test.</p></div>
+    {% endif %}
+</div>
+{% endblock %}

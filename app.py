@@ -23,6 +23,8 @@ load_env_file()
 import api  # noqa: E402
 import history  # noqa: E402
 import link_check  # noqa: E402
+import live_eval  # noqa: E402
+import threat_feeds  # noqa: E402
 import ratelimit  # noqa: E402
 import scanner  # noqa: E402
 import url_model  # noqa: E402
@@ -271,7 +273,29 @@ def favicon():
 
 @app.route("/healthz")
 def healthz():
-    return {"status": "ok", "url_model_trained_at": url_classifier.trained_at}
+    # Render calls this every few seconds after boot, so the lists and logos load before the first check.
+    threat_feeds.start()
+    link_check.warm_official_icons()
+    feeds = threat_feeds.status()
+    return {"status": "ok", "url_model_trained_at": url_classifier.trained_at,
+            "threat_feeds": {"enabled": feeds["enabled"], "entries": feeds["counts"]}}
+
+
+@app.route("/evaluation", methods=["GET", "POST"])
+def evaluation():
+    """Live accuracy test on held-out links, run on this server."""
+    message = None
+    if request.method == "POST":
+        try:
+            size = int(request.form.get("size", "0"))
+        except ValueError:
+            size = 0
+        if size not in live_eval.SIZES:
+            abort(400)
+        message = "Started." if live_eval.start(size) else "A test is already running."
+        return redirect(url_for("evaluation"))
+    return render_template("evaluation.html", run=live_eval.state(), sizes=live_eval.SIZES, message=message,
+                           feeds=threat_feeds.status())
 
 
 @app.route("/login", methods=["GET", "POST"])
