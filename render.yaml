@@ -10,21 +10,10 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     envVars:
-      # Installs TensorFlow for the logo image check. Needs about 600-800 MB of memory at
-      # inference; the free plan has 512 MB, so set "0" again if the service runs out of memory.
+      # The logo model (TensorFlow) needs more than the free plan's 512 MB: it ran out of memory
+      # on Render. Set "1" only on an instance with at least 2 GB of memory.
       - key: INSTALL_LOGO
-        value: "1"
-      # Keep TensorFlow's memory and thread use small on a 512 MB instance.
-      - key: TF_NUM_INTRAOP_THREADS
-        value: "1"
-      - key: TF_NUM_INTEROP_THREADS
-        value: "1"
-      - key: OMP_NUM_THREADS
-        value: "1"
-      - key: TF_CPP_MIN_LOG_LEVEL
-        value: "2"
-      - key: MALLOC_ARENA_MAX
-        value: "2"
+        value: "0"
       - key: FLASK_SECRET_KEY
         generateValue: true
       - key: PHISHING_APP_USERNAME
