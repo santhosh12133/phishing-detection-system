@@ -3,7 +3,7 @@
 Sources (free, no API key):
   Phishing.Database  active phishing domains   github.com/mitchellkrogza/Phishing.Database
   OpenPhish          community phishing feed   openphish.com
-  URLhaus            online malware links      urlhaus.abuse.ch
+  URLhaus            online malware links      urlhaus.abuse.ch  (needs URLHAUS_AUTH_KEY, free)
 
 A link whose exact address, or whose host, is on a list is reported with the list's name. Hosts
 are stored as 8-byte hashes in a sorted array (about 4 MB for 500,000 hosts), so the lists fit on
@@ -35,7 +35,9 @@ FEEDS: Tuple[Tuple[str, str, str], ...] = (
     ("Phishing.Database", "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/"
                           "phishing-domains-ACTIVE.txt", "hosts"),
     ("OpenPhish", "https://openphish.com/feed.txt", "urls"),
-    ("URLhaus", "https://urlhaus.abuse.ch/downloads/text_online/", "urls"),
+    # abuse.ch retired the open download in November 2026; the v2 export needs a free Auth-Key
+    # (auth.abuse.ch). Set URLHAUS_AUTH_KEY to use it; without a key URLhaus is skipped.
+    ("URLhaus", "https://urlhaus-api.abuse.ch/v2/files/exports/{urlhaus_key}/urls_online.txt", "urls"),
 )
 _MAX_DOWNLOAD_BYTES = 40_000_000
 _TIMEOUT_SECONDS = 60
@@ -147,12 +149,18 @@ def _download(url: str) -> str:
 
 def refresh_once() -> None:
     for name, url, kind in FEEDS:
+        if "{urlhaus_key}" in url:
+            key = os.environ.get("URLHAUS_AUTH_KEY", "").strip()
+            if not key or not key.isalnum():
+                continue
+            url = url.format(urlhaus_key=key)
         time.sleep(1)
         try:
             count = load(name, kind, _download(url))
             logger.info("Threat feed %s loaded: %d entries", name, count)
         except Exception as error:  # keep the previous copy
-            logger.warning("Threat feed %s could not be refreshed: %s", name, error)
+            logger.warning("Threat feed %s could not be refreshed: %s", name, str(error).replace(
+                os.environ.get("URLHAUS_AUTH_KEY", "") or "\0", "***"))
 
 
 def _loop() -> None:

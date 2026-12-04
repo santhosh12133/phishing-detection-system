@@ -21,7 +21,7 @@ Sign in and paste a link into the box on the home page. That's it. The **link ch
 | **Look-alike domains** | For teams › Look-alike domains (`/lookalikes`) | Enter your domain; about 160-900 variations (typos, swapped or look-alike letters, extra words, other endings) are looked up in DNS, and the registered ones are scored. |
 | **Chrome extension** | For teams › Extension and bot | Right-click any link › *Check this link for phishing*, or check the current page from the toolbar. Uses `POST /api/v1/check` with an API key (`extension/`, downloadable as a zip). |
 | **Telegram bot** | For teams › Extension and bot | Forward a message or link to the bot and get the verdict. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, then press *Connect bot*. |
-| **Known-bad lists** | Every link check | Phishing.Database, OpenPhish and URLhaus, refreshed every 6 hours (`THREAT_FEEDS=0` to switch off). |
+| **Known-bad lists** | Every link check | Phishing.Database and OpenPhish, refreshed every 6 hours; URLhaus too when `URLHAUS_AUTH_KEY` is set (free key from auth.abuse.ch). `THREAT_FEEDS=0` switches them off. |
 | **Accuracy test** | Reference › Accuracy test (`/evaluation`) | Runs the full live check on 100-600 held-out links on the server and reports the results. |
 
 ## Accuracy of the link check (10,000 real links)

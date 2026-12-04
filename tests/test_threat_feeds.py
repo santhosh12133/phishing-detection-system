@@ -48,6 +48,18 @@ class ThreatFeedTests(unittest.TestCase):
         with patch.dict(os.environ, {"THREAT_FEEDS": "0"}):
             self.assertIsNone(threat_feeds.lookup("https://evil-login.example/", "evil-login.example", False))
 
+    def test_urlhaus_needs_a_key(self):
+        with patch("threat_feeds._download", return_value="") as download, \
+                patch.dict(os.environ, {"URLHAUS_AUTH_KEY": ""}):
+            with patch("threat_feeds.time.sleep"):
+                threat_feeds.refresh_once()
+            self.assertFalse(any("urlhaus" in call.args[0] for call in download.call_args_list))
+        with patch("threat_feeds._download", return_value="") as download, \
+                patch.dict(os.environ, {"URLHAUS_AUTH_KEY": "abc123"}), patch("threat_feeds.time.sleep"):
+            threat_feeds.refresh_once()
+            self.assertIn("https://urlhaus-api.abuse.ch/v2/files/exports/abc123/urls_online.txt",
+                          [call.args[0] for call in download.call_args_list])
+
     def test_parse_handles_comments_and_bad_lines(self):
         hosts, urls = threat_feeds.parse("urls", "# x\n\nhttps://a.example/p\nnot a url ::\n")
         self.assertIn("a.example/p", urls)
