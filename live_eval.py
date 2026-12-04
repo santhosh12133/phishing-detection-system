@@ -50,6 +50,7 @@ def _check(item: Dict[str, object]) -> Dict[str, object]:
     import threat_feeds
 
     record = dict(item)
+    time.sleep(0.2)  # leave CPU for web requests on a small server
     try:
         result = link_check.check_link(str(item["url"]), use_feeds=False)
     except link_check.LinkCheckError as error:
@@ -149,7 +150,7 @@ def _run(size: int, jobs: int, seed: int) -> None:
         _state.update(status="finished", result=summary)
 
 
-def start(size: int, jobs: int = 4, seed: int = 2026) -> bool:
+def start(size: int, jobs: int = 2, seed: int = 2026) -> bool:
     """Start a run unless one is already running. Returns False when busy."""
     if size not in SIZES:
         raise ValueError("unsupported sample size")

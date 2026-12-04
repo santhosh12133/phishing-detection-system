@@ -20,7 +20,7 @@
                 {% for size in sizes %}<option value="{{ size }}"{% if size == 300 %} selected{% endif %}>{{ size }} (half phishing)</option>{% endfor %}
             </select>
             <button class="button button--primary" type="submit"{% if run.status == 'running' %} disabled{% endif %}>Run test</button>
-            <span class="small muted">About 2 seconds per link. Known-bad lists:
+            <span class="small muted">300 links take about 15 minutes on the free plan. Known-bad lists:
                 {% if feeds.enabled %}{% for name, count in feeds.counts.items() %}{{ name }} {{ '{:,}'.format(count) }}{% if not loop.last %} · {% endif %}{% else %}loading{% endfor %}{% else %}off{% endif %}</span>
         </form>
     </section>

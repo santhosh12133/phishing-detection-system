@@ -16,7 +16,6 @@ download keeps the previous copy.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
 import re
@@ -54,7 +53,9 @@ def _refresh_seconds() -> float:
 
 
 def _hash(value: str) -> int:
-    return int.from_bytes(hashlib.blake2b(value.encode("utf-8", "ignore"), digest_size=8).digest(), "big")
+    # Python's own string hash: about 20x cheaper than a cryptographic hash, which matters on a
+    # 0.1-CPU server. It differs between processes, but lists and lookups live in the same process.
+    return hash(value) & 0xFFFFFFFFFFFFFFFF
 
 
 def normalise_host(host: str) -> str:
@@ -83,7 +84,13 @@ _started_pid: Optional[int] = None
 
 
 def _sorted_hashes(values: Iterable[str]) -> np.ndarray:
-    return np.unique(np.fromiter((_hash(value) for value in values if value), dtype=np.uint64))
+    hashes = []
+    for index, value in enumerate(values):
+        if value:
+            hashes.append(_hash(value))
+        if index % 20000 == 19999:
+            time.sleep(0.01)  # let web requests run between chunks on a small server
+    return np.unique(np.array(hashes, dtype=np.uint64))
 
 
 def _contains(array: Optional[np.ndarray], value: str) -> bool:
@@ -140,6 +147,7 @@ def _download(url: str) -> str:
 
 def refresh_once() -> None:
     for name, url, kind in FEEDS:
+        time.sleep(1)
         try:
             count = load(name, kind, _download(url))
             logger.info("Threat feed %s loaded: %d entries", name, count)

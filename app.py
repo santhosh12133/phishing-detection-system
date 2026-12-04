@@ -273,12 +273,18 @@ def favicon():
 
 @app.route("/healthz")
 def healthz():
-    # Render calls this every few seconds after boot, so the lists and logos load before the first check.
-    threat_feeds.start()
-    link_check.warm_official_icons()
+    # Must answer within Render's 5-second limit even when the server is busy: no work here.
     feeds = threat_feeds.status()
     return {"status": "ok", "url_model_trained_at": url_classifier.trained_at,
             "threat_feeds": {"enabled": feeds["enabled"], "entries": feeds["counts"]}}
+
+
+@app.before_request
+def start_background_loading():
+    # The known-bad lists and brand logos load in the background once a person uses the app.
+    if request.endpoint not in (None, "healthz", "static"):
+        threat_feeds.start()
+        link_check.warm_official_icons()
 
 
 @app.route("/evaluation", methods=["GET", "POST"])
