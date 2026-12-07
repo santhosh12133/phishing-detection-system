@@ -1,7 +1,7 @@
 {
-  "trained_at": "2026-12-04T06:40:43+00:00",
+  "trained_at": "2026-12-07T11:33:59+00:00",
   "phishing_links": 200000,
   "genuine_links": 200000,
-  "validation_accuracy": 0.9817,
+  "validation_accuracy": 0.9816,
   "validation_auc": 0.9983
 }
