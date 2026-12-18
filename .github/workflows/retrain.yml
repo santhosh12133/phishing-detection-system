@@ -1,5 +1,3 @@
-# Weekly: retrain the address model on the latest public phishing list, test it on both held-out
-# 10,000-link sets, and open a pull request only if it is at least as accurate as the current model.
 name: Retrain address model
 
 on:
@@ -8,8 +6,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   retrain:
@@ -17,6 +14,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -55,6 +54,51 @@ jobs:
           python accuracy_gate.py /tmp/base_a.json /tmp/new_a.json /tmp/base_b.json /tmp/new_b.json
           python -m pytest -q tests
 
+      - name: Check the candidate files
+        run: |
+          for file in model/address_model.npz model/address_model_metrics.json model/hosting_platforms.txt model/popular_domains.txt; do
+            test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
+          done
+
+      - name: Save the tested candidate for review
+        id: candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: address-model-candidate
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+          path: |
+            model/address_model.npz
+            model/address_model_metrics.json
+            model/hosting_platforms.txt
+            model/popular_domains.txt
+
+      - name: Link to the candidate in the run summary
+        env:
+          CANDIDATE_URL: ${{ steps.candidate.outputs.artifact-url }}
+        run: |
+          {
+            echo "### Address model ready for review"
+            echo "Both accuracy checks and the test suite passed."
+            echo "[Download the candidate]($CANDIDATE_URL) and review the metrics."
+            echo "To propose this version manually, extract the four files into model/ on a new branch and open a pull request."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Enable only on repositories that allow GitHub Actions to open pull requests.
+  propose:
+    needs: retrain
+    if: vars.MODEL_PULL_REQUESTS == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: address-model-candidate
+          path: model
       - name: Open a pull request with the new model
         uses: peter-evans/create-pull-request@v6
         with:
